@@ -1,0 +1,20 @@
+official: 0.95
+academic: 0.92
+standards_body: 0.90
+fact_check: 0.82
+mainstream_media: 0.72
+manufacturer: 0.68
+expert_org: 0.72
+self_media: 0.42
+social_post: 0.28
+anonymous_screenshot: 0.12
+unknown: 0.35
+
+bonuses:
+  original_source: 0.08
+  original_link: 0.05
+  cross_source: 0.04
+penalties:
+  anonymous: 0.22
+  marketing_language: 0.10
+  missing_date: 0.04

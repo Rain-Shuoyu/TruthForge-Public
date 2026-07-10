@@ -1,0 +1,9 @@
+battery_overnight:
+  title: 手机整夜充电一定会爆炸
+  query: 网传手机整夜充电一定会爆炸，是真的吗？
+  search_mode: cache
+
+old_news_repost:
+  title: 旧闻新传示例
+  query: 网传某安全事故今天刚刚发生，但引用报道日期为去年，是真的吗？
+  search_mode: cache

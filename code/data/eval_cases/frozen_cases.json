@@ -1,0 +1,16 @@
+[
+  {
+    "id": "eval_battery_absolute",
+    "query": "手机整夜充电一定会爆炸",
+    "expected_labels": ["误导性表述", "部分真实"],
+    "required_fact_fragments": ["条件", "风险"],
+    "case_key": "battery_overnight"
+  },
+  {
+    "id": "eval_old_news",
+    "query": "这起事故今天刚发生，报道里却写着去年的日期",
+    "expected_labels": ["缺乏证据", "误导性表述", "基本不实"],
+    "required_fact_fragments": ["日期", "证据"],
+    "case_key": "old_news_repost"
+  }
+]

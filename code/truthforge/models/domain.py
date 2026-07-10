@@ -1,0 +1,210 @@
+"""TruthForge domain schemas."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator
+
+VerdictLabel = Literal[
+    "真实",
+    "基本真实",
+    "部分真实",
+    "误导性表述",
+    "缺乏证据",
+    "基本不实",
+    "虚假信息",
+]
+Stance = Literal["support", "against", "neutral"]
+Priority = Literal["high", "medium", "low"]
+
+
+def utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+class Claim(BaseModel):
+    id: str
+    text: str = Field(min_length=3)
+    claim_type: str
+    priority: Priority = "medium"
+    required_evidence: list[str] = Field(default_factory=list)
+    conditions: list[str] = Field(default_factory=list)
+
+
+class ClaimSet(BaseModel):
+    claims: list[Claim] = Field(min_length=1)
+
+
+class Source(BaseModel):
+    id: str
+    title: str
+    locator: str
+    source_type: str = "unknown"
+    publisher: str | None = None
+    published_at: str | None = None
+    retrieved_at: datetime = Field(default_factory=utc_now)
+    is_original: bool = False
+    has_original_link: bool = False
+    is_anonymous: bool = False
+    has_marketing_language: bool = False
+    independence_group: str | None = None
+
+
+class Evidence(BaseModel):
+    id: str
+    claim_id: str
+    source_id: str
+    quote: str = Field(min_length=1)
+    stance: Stance
+    directness: float = Field(ge=0.0, le=1.0, default=0.5)
+    date: str | None = None
+    extraction_method: str
+    relevance: float = Field(ge=0.0, le=1.0, default=0.5)
+
+
+class CredibilityAssessment(BaseModel):
+    evidence_id: str
+    source_id: str
+    score: float = Field(ge=0.0, le=1.0)
+    level: Literal["high", "medium", "low"]
+    rule_version: str = "1.0"
+    factors: dict[str, float] = Field(default_factory=dict)
+    reason: str
+
+
+class TimelineEvent(BaseModel):
+    id: str
+    claim_id: str
+    evidence_id: str | None = None
+    event: str
+    date: str | None = None
+    date_confidence: Literal["high", "medium", "low", "unknown"] = "unknown"
+
+
+class TimelineConflict(BaseModel):
+    id: str
+    claim_id: str
+    conflict_type: Literal["date_reverse", "old_news_repost", "date_inconsistency"]
+    description: str
+    severity: Literal["high", "medium", "low"]
+    related_event_ids: list[str] = Field(default_factory=list)
+
+
+class Contradiction(BaseModel):
+    id: str
+    claim_id: str
+    contradiction_type: str
+    description: str
+    related_evidence_ids: list[str] = Field(default_factory=list)
+    severity: Literal["high", "medium", "low"] = "medium"
+
+
+class AgentReview(BaseModel):
+    agent_id: str
+    summary: str = Field(min_length=3)
+    affected_claim_ids: list[str] = Field(default_factory=list)
+
+
+class HypothesisScore(BaseModel):
+    claim_id: str
+    hypothesis: str
+    score: float = Field(ge=0.0, le=1.0)
+    supporting_evidence_ids: list[str] = Field(default_factory=list)
+    opposing_evidence_ids: list[str] = Field(default_factory=list)
+
+
+class ClaimVerdict(BaseModel):
+    claim_id: str
+    label: VerdictLabel
+    confidence: float = Field(ge=0.0, le=1.0)
+    rationale: str
+    evidence_ids: list[str] = Field(default_factory=list)
+    missing_evidence: list[str] = Field(default_factory=list)
+
+
+class Verdict(BaseModel):
+    label: VerdictLabel
+    confidence: float = Field(ge=0.0, le=1.0)
+    reasoning_summary: str
+    claim_results: list[ClaimVerdict] = Field(default_factory=list)
+    unresolved_claim_ids: list[str] = Field(default_factory=list)
+    revision_summary: str | None = None
+
+
+class RedTeamIssue(BaseModel):
+    id: str
+    category: Literal["missing_evidence", "overconfidence", "condition", "conflict", "wording"]
+    description: str
+    severity: Literal["high", "medium", "low"]
+    claim_id: str | None = None
+    recommended_route: Literal["evidence", "verdict", "none"] = "none"
+
+
+class MemoryHit(BaseModel):
+    memory_id: str
+    similarity: float = Field(ge=0.0, le=1.0)
+    title: str
+    strategy: list[str] = Field(default_factory=list)
+    quality_status: Literal["provisional", "verified"] = "provisional"
+
+
+class ToolItem(BaseModel):
+    source: Source
+    quote: str
+    stance: Stance
+    relevance: float = Field(ge=0.0, le=1.0, default=0.5)
+    directness: float = Field(ge=0.0, le=1.0, default=0.5)
+
+
+class ToolResult(BaseModel):
+    tool_call_id: str
+    tool_name: str
+    status: Literal["ok", "empty", "error"]
+    input_summary: str
+    items: list[ToolItem] = Field(default_factory=list)
+    error_code: str | None = None
+    cache_hit: bool = False
+    started_at: datetime = Field(default_factory=utc_now)
+    duration_ms: int = Field(ge=0, default=0)
+
+
+class EvidenceAction(BaseModel):
+    action: Literal["rag_search", "web_search", "finish"]
+    claim_id: str
+    query: str
+    action_reason: str = Field(min_length=3)
+
+
+class ExplanationOutput(BaseModel):
+    full_report: str
+    short_report: str
+
+
+class AgentEvent(BaseModel):
+    event_id: str
+    event_type: Literal[
+        "agent_start", "agent_end", "model_call", "tool_call", "tool_result", "route"
+    ]
+    run_id: str
+    thread_id: str
+    timestamp: datetime = Field(default_factory=utc_now)
+    node: str | None = None
+    agent_id: str | None = None
+    tool_name: str | None = None
+    prompt_version: str | None = None
+    input_refs: list[str] = Field(default_factory=list)
+    output_refs: list[str] = Field(default_factory=list)
+    route_reason: str | None = None
+    memory_ids: list[str] = Field(default_factory=list)
+    latency_ms: int | None = None
+    status: Literal["started", "ok", "error"] = "ok"
+    message: str | None = None
+
+    @field_validator("event_id", "run_id", "thread_id")
+    @classmethod
+    def identifier_must_not_be_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("identifier must not be blank")
+        return value

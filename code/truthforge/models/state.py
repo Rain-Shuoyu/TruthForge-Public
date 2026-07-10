@@ -1,0 +1,63 @@
+"""LangGraph state contracts for TruthForge."""
+
+from __future__ import annotations
+
+from typing import TypedDict
+
+from truthforge.models.domain import (
+    AgentReview,
+    Claim,
+    Contradiction,
+    CredibilityAssessment,
+    Evidence,
+    HypothesisScore,
+    MemoryHit,
+    RedTeamIssue,
+    TimelineConflict,
+    TimelineEvent,
+    Verdict,
+)
+
+
+class RunOptions(TypedDict, total=False):
+    case_key: str | None
+    search_mode: str
+    max_search_steps_per_claim: int
+    max_web_calls_per_claim: int
+    max_revision_count: int
+    max_total_graph_steps: int
+    rag_top_k: int
+    memory_top_k: int
+    fake_model: bool
+
+
+class TruthForgeState(TypedDict, total=False):
+    run_id: str
+    thread_id: str
+    user_query: str
+    run_options: RunOptions
+    claims: list[Claim]
+    memory_hits: list[MemoryHit]
+    evidence_finished_claim_ids: list[str]
+    forced_evidence_claim_ids: list[str]
+    sources: dict[str, object]
+    evidence_pool: list[Evidence]
+    credibility_assessments: list[CredibilityAssessment]
+    agent_reviews: list[AgentReview]
+    timeline_events: list[TimelineEvent]
+    timeline_conflicts: list[TimelineConflict]
+    contradictions: list[Contradiction]
+    hypothesis_scores: list[HypothesisScore]
+    initial_verdict: Verdict
+    red_team_issues: list[RedTeamIssue]
+    final_verdict: Verdict
+    revision_count: int
+    search_steps: dict[str, int]
+    web_calls: dict[str, int]
+    tool_errors: list[str]
+    unresolved_claim_ids: list[str]
+    full_report: str
+    short_report: str
+    status: str
+    warnings: list[str]
+    trace_refs: list[str]

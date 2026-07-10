@@ -1,0 +1,42 @@
+{
+  "battery_overnight": [
+    {
+      "title": "锂电池充电安全基础资料",
+      "url": "local://battery_safety.md",
+      "source_type": "official",
+      "publisher": "FTC consumer safety guidance summary",
+      "published_at": "2024-01-01",
+      "snippet": "锂离子电池在正确设计和正常使用条件下通常配有充电管理和保护机制；电池损坏、非认证配件、异常高温、挤压或改装会增加热失控和火灾风险。",
+      "stance": "against"
+    },
+    {
+      "title": "电池状态异常时的风险提示",
+      "url": "local://battery_safety.md#warning",
+      "source_type": "official",
+      "publisher": "FTC consumer safety guidance summary",
+      "published_at": "2024-01-01",
+      "snippet": "电池鼓包、过热、破损或充电异常时应停止使用并寻求专业处理。保护机制不能被理解为任何条件下绝无风险。",
+      "stance": "neutral"
+    }
+  ],
+  "old_news_repost": [
+    {
+      "title": "事故原始报道",
+      "url": "https://example.org/archive-2023-06-01",
+      "source_type": "mainstream_media",
+      "publisher": "Archived News",
+      "published_at": "2023-06-01",
+      "snippet": "该事故发生于 2023-06-01，原始报道当天发布。",
+      "stance": "against"
+    },
+    {
+      "title": "2025 年转发帖",
+      "url": "https://example.org/repost-2025-07-01",
+      "source_type": "social_post",
+      "publisher": "Social repost",
+      "published_at": "2025-07-01",
+      "snippet": "该帖在 2025-07-01 将 2023 年旧报道描述为今天刚发生。",
+      "stance": "support"
+    }
+  ]
+}

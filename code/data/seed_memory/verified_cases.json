@@ -1,0 +1,36 @@
+[
+  {
+    "case_id": "tech_001",
+    "title": "手机整夜充电一定会爆炸",
+    "category": "科技安全",
+    "rumor_pattern": "把低概率风险绝对化",
+    "truth": "正规设备通常具有保护机制，但劣质配件和电池损坏会增加风险。",
+    "key_evidence": [
+      "锂电池通常具备充电管理与保护机制",
+      "事故风险与电池损坏、劣质配件和高温等条件相关"
+    ],
+    "verification_strategy": [
+      "查询电池安全资料",
+      "区分正常使用与异常使用条件",
+      "避免将存在风险表述为必然发生"
+    ],
+    "quality_status": "verified"
+  },
+  {
+    "case_id": "timeline_001",
+    "title": "旧事故被包装成今天发生",
+    "category": "时间线",
+    "rumor_pattern": "旧闻新传",
+    "truth": "应对照事件发生日、报道发布日和转发日，不能依据转发日期判断事故新近发生。",
+    "key_evidence": [
+      "转发日期不等于事件发生日期",
+      "可追溯原始报道是判断旧闻的重要依据"
+    ],
+    "verification_strategy": [
+      "提取所有日期",
+      "比较事件和报道的先后关系",
+      "标出日期缺失而非猜测"
+    ],
+    "quality_status": "verified"
+  }
+]

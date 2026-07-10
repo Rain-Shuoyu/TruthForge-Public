@@ -1,0 +1,60 @@
+"""Evidence ReAct planning agent."""
+
+from __future__ import annotations
+
+from truthforge.agents.base import BaseAgent
+from truthforge.models.domain import Claim, EvidenceAction, MemoryHit
+
+
+class EvidenceAgent(BaseAgent):
+    agent_id = "evidence"
+
+    def plan(
+        self,
+        claim: Claim,
+        *,
+        has_rag_evidence: bool,
+        has_web_evidence: bool,
+        rag_evidence_sufficient: bool,
+        web_calls: int,
+        max_web_calls: int,
+        memory_hits: list[MemoryHit],
+        fake_model: bool,
+    ) -> EvidenceAction:
+        if not has_rag_evidence:
+            action = "rag_search"
+            reason = "当前主张尚无本地可追溯证据，先检索本地知识库。"
+        elif rag_evidence_sufficient and not any(
+            word in claim.text for word in ("今天", "刚刚", "去年", "日期", "时间")
+        ):
+            action = "finish"
+            reason = "本地 RAG 已提供直接且高相关的证据，当前主张无需额外联网搜索。"
+        elif not has_web_evidence and web_calls < max_web_calls:
+            action = "web_search"
+            reason = "本地资料不足以覆盖关键条件，需补充独立或条件性证据。"
+        else:
+            action = "finish"
+            reason = "已达到当前检索预算或证据覆盖足以进入下一阶段。"
+        verified_hits = [hit for hit in memory_hits if hit.quality_status == "verified"]
+        strategy = verified_hits[0].strategy if verified_hits else []
+        query = f"{claim.text} {' '.join(strategy[:2])}".strip()
+        fixture = {
+            "action": action,
+            "claim_id": claim.id,
+            "query": query,
+            "action_reason": reason,
+        }
+        return self._call(
+            EvidenceAction,
+            {
+                "claim": claim.model_dump(),
+                "coverage": {
+                    "rag": has_rag_evidence,
+                    "web": has_web_evidence,
+                    "rag_evidence_sufficient": rag_evidence_sufficient,
+                },
+                "memory_strategies": strategy,
+                "fixture": fixture if fake_model else None,
+            },
+            input_refs=[claim.id, *[hit.memory_id for hit in memory_hits]],
+        )
