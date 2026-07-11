@@ -63,13 +63,27 @@ class ExplanationAgent(BaseAgent):
                 "避免把条件性风险表述成必然结果；若设备过热、破损或配件不合规，应停止使用并寻求专业处理。",
             ]
         )
-        short_report = f"【结论】{verdict.label}。现有证据显示应区分正常使用与异常条件，不能把风险直接表述为必然发生。"
+        short_report = (
+            f"【结论】{verdict.label}。现有证据显示应区分正常使用与异常条件，"
+            "不能把风险直接表述为必然发生。"
+        )
         fixture = {"full_report": full_report, "short_report": short_report}
         return self._call(
             ExplanationOutput,
             {
                 "verdict": verdict.model_dump(),
-                "evidence": [item.model_dump() for item in evidence_pool],
+                "evidence": [
+                    {
+                        "id": item.id,
+                        "claim_id": item.claim_id,
+                        "source_id": item.source_id,
+                        "quote": item.quote[:320],
+                        "stance": item.stance,
+                        "directness": item.directness,
+                        "relevance": item.relevance,
+                    }
+                    for item in evidence_pool
+                ],
                 "agent_reviews": [item.model_dump() for item in agent_reviews],
                 "fixture": fixture if fake_model else None,
             },
