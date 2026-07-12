@@ -12,5 +12,9 @@ def test_offline_demo_runs_eight_agent_roles_and_generates_report():
     assert result["final_verdict"]["label"] == "误导性表述"
     assert result["evidence_pool"]
     assert result["memory_hits"]
-    assert "核心依据" in result["full_report"]
+    assert result["citation_guard_passed"] is True
+    assert result["key_conclusions"]
+    assert "核心结论" in result["full_report"]
+    assert "## 来源" in result["full_report"]
+    assert "[1]" in result["full_report"]
     assert result["trace_refs"]

@@ -19,7 +19,7 @@ class CredibilityAgent(BaseAgent):
             ),
             "affected_claim_ids": [],
         }
-        return self._call(
+        review = self._call(
             AgentReview,
             {
                 "assessments": [item.model_dump() for item in assessments],
@@ -27,3 +27,4 @@ class CredibilityAgent(BaseAgent):
             },
             input_refs=[item.evidence_id for item in assessments],
         )
+        return review.model_copy(update={"agent_id": self.agent_id})

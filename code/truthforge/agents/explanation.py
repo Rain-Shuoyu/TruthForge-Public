@@ -1,16 +1,9 @@
-"""Evidence-bound final report agent."""
+"""Evidence-bound structured conclusion agent."""
 
 from __future__ import annotations
 
 from truthforge.agents.base import BaseAgent
-from truthforge.models.domain import (
-    AgentReview,
-    Evidence,
-    ExplanationOutput,
-    Source,
-    TimelineConflict,
-    Verdict,
-)
+from truthforge.models.domain import Evidence, ExplanationOutput, KeyConclusion, Verdict
 
 
 class ExplanationAgent(BaseAgent):
@@ -20,54 +13,44 @@ class ExplanationAgent(BaseAgent):
         self,
         verdict: Verdict,
         evidence_pool: list[Evidence],
-        sources: dict[str, Source],
-        conflicts: list[TimelineConflict],
-        agent_reviews: list[AgentReview],
+        allowed_evidence_by_claim: dict[str, list[str]],
         *,
         fake_model: bool,
+        repair_notes: list[str] | None = None,
     ) -> ExplanationOutput:
-        cited = []
-        for evidence in evidence_pool:
-            source = sources[evidence.source_id]
-            cited.append(
-                f"- [{evidence.id}] {source.title}（{source.locator}）：{evidence.quote[:240]}"
-            )
-        claim_lines = [
-            f"- {item.claim_id}：{item.label}（置信度 {item.confidence:.2f}）——{item.rationale}"
-            for item in verdict.claim_results
-        ]
-        conflict_text = (
-            "\n".join(f"- {item.description}" for item in conflicts)
-            or "- 未发现可确认的时间线冲突。"
-        )
-        review_text = (
-            "\n".join(f"- {item.agent_id}：{item.summary}" for item in agent_reviews)
-            or "- 无额外审查说明。"
-        )
-        full_report = "\n".join(
-            [
-                "# TruthForge 考证报告",
-                "## 结论",
-                f"{verdict.label}（置信度 {verdict.confidence:.2f}）",
-                "## 主张结论",
-                *claim_lines,
-                "## 核心依据",
-                *(cited or ["- 未获得可追溯证据。"]),
-                "## 时间线检查",
-                conflict_text,
-                "## 多 Agent 审查摘要",
-                review_text,
-                "## 未解决问题",
-                *(verdict.unresolved_claim_ids or ["- 无。"]),
-                "## 建议",
-                "避免把条件性风险表述成必然结果；若设备过热、破损或配件不合规，应停止使用并寻求专业处理。",
+        conclusions: list[KeyConclusion] = []
+        for index, claim_result in enumerate(verdict.claim_results, start=1):
+            evidence_ids = [
+                evidence_id
+                for evidence_id in claim_result.evidence_ids
+                if evidence_id in allowed_evidence_by_claim.get(claim_result.claim_id, [])
             ]
-        )
-        short_report = (
-            f"【结论】{verdict.label}。现有证据显示应区分正常使用与异常条件，"
-            "不能把风险直接表述为必然发生。"
-        )
-        fixture = {"full_report": full_report, "short_report": short_report}
+            support_status = (
+                "insufficient_evidence"
+                if claim_result.label == "缺乏证据"
+                else "supported"
+                if evidence_ids
+                else "insufficient_evidence"
+            )
+            conclusions.append(
+                KeyConclusion(
+                    conclusion_id=f"K{index:03d}",
+                    claim_id=claim_result.claim_id,
+                    text=claim_result.rationale,
+                    evidence_ids=evidence_ids,
+                    support_status=support_status,
+                )
+            )
+        short_report = f"【结论】{verdict.label}。"
+        fixture = {
+            "key_conclusions": [item.model_dump() for item in conclusions],
+            "limitations": [
+                "当前没有足够、可追溯的有效证据支持确定性判断。"
+                for item in verdict.claim_results
+                if item.label == "缺乏证据"
+            ],
+            "short_report": short_report,
+        }
         return self._call(
             ExplanationOutput,
             {
@@ -76,17 +59,15 @@ class ExplanationAgent(BaseAgent):
                     {
                         "id": item.id,
                         "claim_id": item.claim_id,
-                        "source_id": item.source_id,
                         "quote": item.quote[:320],
-                        "stance": item.stance,
-                        "directness": item.directness,
-                        "relevance": item.relevance,
+                        "status": item.status,
+                        "fact_ids": item.fact_ids,
                     }
                     for item in evidence_pool
                 ],
-                "agent_reviews": [item.model_dump() for item in agent_reviews],
+                "allowed_evidence_by_claim": allowed_evidence_by_claim,
+                "repair_notes": repair_notes or [],
                 "fixture": fixture if fake_model else None,
             },
-            input_refs=[item.id for item in evidence_pool]
-            + [item.agent_id for item in agent_reviews],
+            input_refs=[item.id for item in evidence_pool],
         )

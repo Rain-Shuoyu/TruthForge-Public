@@ -1,9 +1,9 @@
 
 # TruthForge 当前实施进度与验收报告
 
-> **报告时间**：2026 年 7 月 11 日
+> **报告时间**：2026 年 7 月 12 日
 > **项目目录**：`TruthForge/code/`
-> **当前版本状态**：可离线演示、可使用 DeepSeek V4 Pro 真实 API 运行的第一阶段可交付版本。
+> **当前版本状态**：离线演示、受控 6×4 消融与发布前自动验证已完成；当前版本的真实模型/联网 smoke evidence 仍待在冻结 commit 上重新采集。
 > **最近基础提交**：`6a790b0 feat: initialize TruthForge multi-agent verifier`
 > **说明**：本附录如实记录当前已经完成、已验证和仍待完成的工作；设计目标不等同于已实现功能。API Key、`.env` 与运行数据库均未纳入版本控制或本报告。
 
@@ -18,12 +18,12 @@
 | 短期记忆            | 已完成           | 完成       | LangGraph State 与 SQLite checkpointer 均已接入实际运行。                       |
 | 长期记忆            | 已完成第一版     | 完成       | 已实现 SQLite + Chroma 案例记忆的跨运行写入、检索和质量分级。                   |
 | 工具调用            | 已完成           | 完成       | 已实现并验证 RAG、案例记忆、缓存/联网搜索、可信度、时间线及正文抽取工具。       |
-| DeepSeek API 接入   | 已完成并真实验证 | 完成       | 已用当前本机配置完成 DeepSeek V4 Pro 端到端运行。                               |
+| DeepSeek API 接入   | 已实现；当前版本 smoke 待复采 | 部分完成   | 历史真实运行存在，但发布前需在冻结 commit 记录 provider/model、run ID 与快照 hash。 |
 | Streamlit 演示界面  | 已完成基础版     | 完成       | 已实现输入、Demo、证据、红队、报告展示与下载。                                  |
-| 自动化测试          | 已完成基础覆盖   | 完成       | 当前`pytest -q` 为 **10 passed**。                                      |
-| 冻结评测与消融实验  | 部分完成         | 进行中     | 已有 2 条冻结离线案例和评测脚本；单 Agent/移除记忆/移除反思的完整消融尚待补充。 |
-| 实验报告 PDF        | 未完成           | 待办       | 需要基于运行日志、架构图、评测结果撰写并导出。                                  |
-| 最终 ZIP 与邮件提交 | 未完成           | 待办       | 需在报告完成后 clean-room 复现、打包、检查和提交。                              |
+| 自动化测试          | 已完成回归覆盖   | 完成       | 2026-07-12 的 release runner 记录 `pytest -q` 为 **66 passed**，Ruff 与语料校验均通过。 |
+| 冻结评测与消融实验  | 已完成（受控协议） | 完成       | 6 条冻结案例 × 4 profile = 24 次 fake/cache 运行；仅用于回归与架构对比，不代表真实世界泛化。 |
+| 实验报告 PDF        | 未完成           | 待办       | 需要基于已冻结的运行日志、架构图、评测结果撰写并导出。                                  |
+| 最终 ZIP 与邮件提交 | 未完成           | 待办       | 需在报告完成后 clean-room 复现、打包、检查和提交。                                      |
 
 ## A.2 已实现的工程结构
 
@@ -69,7 +69,7 @@ code/
 | Contradiction Agent | claims、证据                               | `contradictions`、`AgentReview`      | 识别绝对化表达、条件遗漏等问题，供 Verdict 和报告使用。        |
 | Verdict Agent       | 证据、可信度、时间线、审查摘要、红队反馈   | `initial_verdict` / `final_verdict`  | 给出每个 claim 的标签、置信度、引用 evidence ID 与未解决问题。 |
 | Red Team Agent      | 初步 verdict、claims                       | `red_team_issues`                      | 要求补证据时回到 Evidence；只需收紧措辞时回到 Verdict。        |
-| Explanation Agent   | final verdict、已有证据、时间线、审查摘要  | `full_report` / `short_report`       | 仅使用既有 evidence 生成面向用户的可读报告，不新增事实。       |
+| Explanation Agent   | final verdict、已有证据、时间线、审查摘要  | `key_conclusions` / `short_report`     | 仅使用既有 evidence 生成结构化结论；最终 Markdown 由确定性 Formatter 生成。 |
 
 关键约束：纯规则的可信度计算、日期比较、向量检索等模块统一计作 Tool，而不是虚报为 Agent；Agent 的模型输出均以结构化对象进入 State 或报告。
 
@@ -132,7 +132,7 @@ Verdict Agent 先产生初判，Red Team Agent 随后主动检查：
 
 短期记忆由 `TruthForgeState` 与 LangGraph SQLite checkpointer 共同实现：
 
-- State 保存 query、claims、memory hits、证据池、评分、时间线、矛盾、初判、红队反馈、终判、循环计数和报告；
+- `EvidenceAction` 与 state 会记录每步检索 query、动作、是否应用 verified-memory strategy 及 memory ID；可通过 full/no-memory 对照证明长期记忆改变检索计划而不替代当前证据。
 - 使用 `thread_id` 区分单次运行，节点间通过 State 传递而不是重新拼接无状态 Prompt；
 - SQLite checkpointer 保存运行检查点，满足中断检查、复现与后续恢复的基础条件。
 
@@ -167,7 +167,7 @@ Verdict Agent 先产生初判，Red Team Agent 随后主动检查：
 - 本地 RAG 文档：锂电池充电安全、来源可信度规则、时间线核验规则；
 - verified seed memory：手机整夜充电绝对化谣言、旧事故被包装成今天发生；
 - 搜索缓存：手机充电案例与 2023 原始报道 / 2025 转发帖的旧闻新传案例；
-- 冻结评测集：当前 2 条离线案例，标签覆盖绝对化误导与旧闻新传。
+- 冻结评测集：6 条离线案例，覆盖绝对化误导、旧闻新传、安全禁忌、正向事实、诈骗条件和证据不足；在 fake/cache 条件下执行 4 profile × 6 案例的受控消融。
 
 ### A.7.2 已验证的离线 Demo
 
@@ -238,34 +238,37 @@ d8d54346-0acf-4a1f-b29b-f60b54d91c5a
 
 | 测试层级      | 已覆盖内容                                                                                                                                                   |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 单元测试      | 匿名来源与官方来源评分差异；日期缺失不制造冲突；跨年日期识别旧闻风险；DeepSeek JSON mode、关闭 thinking mode、其他 OpenAI-compatible 模型 function calling。 |
-| 集成测试      | RAG/种子数据初始化重复执行；案例长期记忆跨 SQLite/Chroma 仓库实例持久化和检索。                                                                              |
-| E2E 测试      | 手机充电离线完整图、报告生成、长期记忆写回；RAG 充分时跳过 Web；时间线案例调用缓存 Web 并产生高严重度旧闻冲突。                                              |
-| 代码质量      | `ruff format .` 与 `ruff check .`。                                                                                                                      |
+| 单元测试      | 来源独立性聚合、引用守卫、语料与 live snapshot 哈希、搜索 provider、DeepSeek JSON mode、关闭 thinking mode、TUI 与提交 ZIP 验证。 |
+| 集成测试      | RAG/种子数据初始化重复执行；案例长期记忆跨 SQLite/Chroma 实例持久化、verified-memory 对检索计划的影响以及 profile 隔离。 |
+| E2E 测试      | 6 条冻结案例、4 profile × 6 受控消融、RAG 优先/缓存 Web 路由、Citation Guard、离线完整图与报告生成，以及 8 个模型 Agent 节点持续失败时的安全降级。 |
+| 代码质量      | `ruff check .`、`pytest -q`、`scripts/verify_corpus.py` 与 `scripts/verify_release.py`。 |
 | 真实 API 验证 | DeepSeek V4 Pro 从 CLI 输入到最终文本报告的完整运行。                                                                                                        |
 
 截至本报告时间，执行：
 
 ```bash
 cd code
-conda run -n truthforge pytest -q
-conda run -n truthforge ruff check .
+conda run -n truthforge python scripts/verify_release.py
 ```
 
-结果为：
+2026-07-12 的 release runner 结果为：
 
 ```text
-10 passed
+verified 11 stored source snapshots
+66 passed
 All checks passed!
+离线 battery_overnight Demo completed
 ```
 
-离线评测脚本：
+该验证还覆盖持续模型失败的受限降级：Claim、Evidence、Credibility、Timeline、Contradiction、Verdict、Red Team、Explanation 与单 Agent Baseline 任一结构化调用失败时，图均记录结构化 warning、保持有界路由，并继续通过 Citation Guard 生成报告；裁决失败会收敛为 `缺乏证据`，不会伪造已获模型结论。
+
+离线消融脚本：
 
 ```bash
-python scripts/run_eval.py
+conda run -n truthforge python scripts/run_eval.py
 ```
 
-当前 2 条冻结案例均完成，标签接受度和必需事实片段检查均为通过。该结果仅能说明最小 Demo 回归可复现，不应替代后续更大规模评测。
+固定 `fake-model + cache` 条件下，6 条冻结案例与 4 个 profile 共完成 24 次运行。每个 profile 的完成率、标签正确数、fact coverage、Citation Guard 通过率、调用数、耗时、Reflection 与 memory 指标已写入 `outputs/eval/summary.csv`；`metadata.json` 固定了协议版本、配置/语料哈希、Python 版本和 Git revision。E06 的事实覆盖率为不适用，不作为满分计入平均值。该结果用于确定性回归与架构对比，不能替代真实模型或真实联网搜索的泛化评测。
 
 ## A.10 运行、开发与演示方法
 
@@ -319,22 +322,19 @@ streamlit run app.py
 
 ### P0：提交前必须完成
 
-1. **扩充冻结评测集**：从当前 2 条扩大到至少 12–20 条，覆盖真实、虚假、部分真实、误导性表述、证据不足、时间线冲突、不同来源可信度和工具失败场景；
-2. **消融实验**：实现完整系统、单 Agent 基线、移除 Reflection、移除长期记忆、可选移除 Web 的同集对比；
-3. **指标汇总**：任务完成率、标签准确率/Macro-F1、claim 覆盖率、引用覆盖/有效率、工具调用数、耗时、成本、记忆命中率和 Reflection 修订率；
-4. **真实运行日志筛选**：保留一条成功修订轨迹、一条旧闻时间线轨迹、一条证据不足或工具失败降级轨迹；
-5. **实验报告 PDF**：撰写架构、Prompt、推理、记忆、工具、实验、消融、失败分析、伦理与局限；
-6. **clean-room 验收**：在新 Conda 环境安装、初始化、运行离线 Demo、检查 README、确认无 API Key 和绝对路径；
-7. **最终打包**：创建仅含 `code/` 与 `实验报告.pdf` 的 `学号_姓名_作业编号.zip`，再运行 `scripts/verify_submission.py`。
+1. **人工引用核验与结果筛选**：为 6 个冻结案例各抽查至少一个报告引用与其 source snapshot 的支持关系，并保留一条 Reflection、旧闻时间线与证据不足/工具失败轨迹；
+2. **真实服务 smoke evidence**：在冻结 commit 上单独记录 live-model、live-search 或组合运行的 provider/model、时间、run ID、snapshot hash 和失败类型；这些记录不混入 fake/cache 消融；
+3. **实验报告 PDF**：撰写架构、Prompt、推理、记忆、工具、实验、消融、失败分析、伦理与局限；
+4. **clean-room 验收**：在新 Conda 环境安装、初始化、执行 `verify_release.py`、检查 README、确认无 API Key 和绝对路径；
+5. **最终打包**：创建仅含 `code/` 与 `实验报告.pdf` 的 `学号_姓名_作业编号.zip`，再运行强化后的 `scripts/verify_submission.py`。
 
 ### P1：建议完成
 
 1. 将 `HypothesisScore` 接入可验证的简化 ToT；
-2. 增加来源独立性分组的更严格处理和人工引用审查记录；
-3. 增强网页提取的站点适配和日期元数据提取；
-4. 将 Streamlit 的 State、工具调用和 Reflection 差异以更清晰的时间线形式可视化；
-5. 改进真实模型错误处理：在 API 超时、格式错误、限流时返回结构化降级报告，而不是抛出完整栈追踪；
-6. 固定依赖锁定版本，减少环境重建时的兼容性风险。
+2. 增强网页提取的站点适配和日期元数据提取；
+3. 将 Streamlit 的 State、工具调用和 Reflection 差异以更清晰的时间线形式可视化；
+4. 已实现真实模型失败的图级安全降级：结构化 Agent 调用持续失败时保留确定性工具结果或生成受限 `缺乏证据` 裁决，写入可审计 warning，并继续经过 Citation Guard；该路径已由 E2E 回归验证，不会产生无注册引用或无界循环。
+5. 固定依赖锁定版本，减少环境重建时的兼容性风险。
 
 ### P2：明确不纳入本次作业范围
 
@@ -354,15 +354,23 @@ streamlit run app.py
 - [X] DeepSeek V4 Pro 真实 API 已端到端验证；
 - [X] 离线 Demo、基本 UI、日志、报告产物和测试已建立；
 - [X] 当前静态检查和自动测试通过；
-- [ ] 12–20 条冻结评测集完成；
-- [ ] 单 Agent / 去反思 / 去长期记忆等消融完成；
-- [ ] 指标表、失败案例分析和课堂展示截图完成；
+- [X] 6 条冻结案例与 full / 单 Agent / 去反思 / 去长期记忆的 24 次受控消融完成；
+- [ ] 人工引用抽查、失败案例分析和课堂展示截图完成；
 - [ ] `实验报告.pdf` 完成；
 - [ ] 全新 Conda 环境 clean-room 复现完成；
 - [ ] 最终 ZIP 命名、结构验证与邮件提交完成。
 
 ## A.13 当前结论
 
-TruthForge 已从设计蓝图进入可运行的多智能体系统阶段，并已完成课程基本技术要求所需的核心代码实现与运行证据：8 Agent 协作、LangGraph 条件工作流、ReAct、Reflection、短期/长期记忆、多工具调用、可追溯证据、离线演示、DeepSeek V4 Pro 真机运行和基础自动测试。
+当前系统已完成核心多智能体工作流、证据/引用完整性边界、6-case × 4-profile 的可复现离线消融、来源独立性聚合、memory 检索计划轨迹与强化的 release/submission 验证。剩余交付风险集中在人工引用核验、真实服务 smoke evidence、PDF、clean-room 复现和最终 ZIP，而不是主图或基础测试覆盖。
 
-但它尚未完成大规模评测、消融实验、正式实验报告和最终提交包。因此当前最准确的定位是：**“核心系统可运行且已通过基础与真实 API 验证，正在进入实验评测、报告和交付收尾阶段。”**
+## A.14 后续实现与真实验证更新（2026 年 7 月 11 日）
+
+本报告初版后，系统完成了以下增量实现与验证：
+
+1. 本地 RAG 从简短证据卡升级为 11 份带 SHA-256 的来源快照，其中包括用户提供的 Apple、Samsung、Google、USFA、CPSC 与 FTC 原始 Markdown 转录；当前索引生成 44 个正文 chunk。
+2. 接入 Tavily 主搜索 provider，支持 `off`、`cache`、`live` 与 `auto` 模式。Tavily 返回的 Markdown 正文优先写入运行时快照并记录 hash；缺少正文时才使用 HTTP 正文抽取。相同 query 的 `auto` 第二次运行已实测命中 hash-verified cache，不发起第二次 Tavily 搜索或 HTTP 抽取。
+3. 当前代码已完成三条真实模型、缓存模式的有限验证：手机整夜充电（多来源与 Reflection）、旧闻新传（时间线冲突）和匿名校园事故（证据不足降级）。三条运行均完成，日志显示 8 个 Agent 都进行了真实模型调用；手机案例的联网检索被硬性限制为每个 claim 最多一次。
+4. Contradiction 和 Red Team 已由真实模型的结构化输出驱动 state 与修订路由；Citation Guard 继续拒绝 snippet-only、丢失快照和不存在的 Evidence ID。真实运行中发现的 schema 回显、超出 Web 预算和降级报告残留未引用文本问题均已修复，并通过回归测试。
+
+截至该更新，release runner 记录 **66 passed**、Ruff 通过、语料校验确认 **11** 份存储快照。6×4 评测固定使用 fake-model/cache，并在 `outputs/eval/metadata.json` 中记录版本、哈希与运行环境；它不构成真实模型 6×4 消融实验，也不构成真实模型与 Tavily 联合端到端评测的结论。

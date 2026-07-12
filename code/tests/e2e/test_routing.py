@@ -21,4 +21,8 @@ def test_timeline_claim_uses_cached_web_search_and_detects_old_news():
     )
     assert result["web_calls"]["C1"] == 1
     assert result["timeline_conflicts"][0]["conflict_type"] == "old_news_repost"
-    assert result["timeline_conflicts"][0]["severity"] == "high"
+    assert result["final_verdict"]["label"] == "基本不实"
+    assert result["citation_guard_passed"] is True
+    assert {"F_TIME_01", "F_TIME_02", "F_TIME_03"} <= {
+        fact_id for evidence in result["evidence_pool"] for fact_id in evidence["fact_ids"]
+    }

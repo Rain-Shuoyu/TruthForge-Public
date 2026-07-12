@@ -24,7 +24,7 @@ class TimelineAgent(BaseAgent):
             ),
             "affected_claim_ids": sorted({item.claim_id for item in conflicts}),
         }
-        return self._call(
+        review = self._call(
             AgentReview,
             {
                 "events": [item.model_dump() for item in events],
@@ -33,3 +33,4 @@ class TimelineAgent(BaseAgent):
             },
             input_refs=[item.id for item in events],
         )
+        return review.model_copy(update={"agent_id": self.agent_id})

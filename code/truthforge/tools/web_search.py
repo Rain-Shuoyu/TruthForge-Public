@@ -1,42 +1,67 @@
-"""Web search with explicit offline cache mode."""
+"""Tavily-backed web search with explicit cache, live, and auto modes."""
 
 from __future__ import annotations
 
+import hashlib
 import json
-import re
 import time
 import uuid
 from pathlib import Path
-from urllib.parse import parse_qs, unquote, urlparse
-
-import requests
+from urllib.parse import urlparse
 
 from truthforge.models.domain import Source, ToolItem, ToolResult
+from truthforge.tools.search_provider import SearchProvider, SearchProviderError, SearchResult
 from truthforge.tools.vector import tokenize
 
 
 class WebSearchTool:
-    def __init__(self, cache_path: Path, *, timeout_seconds: int = 12) -> None:
+    def __init__(
+        self,
+        cache_path: Path,
+        provider: SearchProvider | None,
+        *,
+        fixture_cache_path: Path | None = None,
+        max_results: int = 4,
+    ) -> None:
         self.cache_path = cache_path
-        self.timeout_seconds = timeout_seconds
+        self.fixture_cache_path = fixture_cache_path
+        self.provider = provider
+        self.max_results = max_results
 
-    def _cached_items(self, query: str, cache_key: str | None) -> list[dict[str, str]]:
-        cache = (
-            json.loads(self.cache_path.read_text(encoding="utf-8"))
-            if self.cache_path.exists()
-            else {}
-        )
-        if cache_key and cache_key in cache:
-            return cache[cache_key]
-        query_tokens = set(tokenize(query))
-        ranked: list[tuple[float, dict[str, str]]] = []
-        for entries in cache.values():
-            for entry in entries:
-                text = f"{entry['title']} {entry['snippet']}"
-                overlap = len(query_tokens & set(tokenize(text)))
-                if overlap:
-                    ranked.append((overlap, entry))
-        return [entry for _, entry in sorted(ranked, key=lambda pair: pair[0], reverse=True)]
+    def cache_key(self, query: str) -> str:
+        normalized = " ".join(tokenize(query))
+        provider = self.provider.name if self.provider else "tavily"
+        digest = hashlib.sha256(f"{provider}:{self.max_results}:{normalized}".encode()).hexdigest()
+        return f"query_{digest[:16]}"
+
+    def _cache(self, path: Path | None = None) -> dict[str, list[dict[str, str]]]:
+        path = path or self.cache_path
+        if not path.exists():
+            return {}
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def _cached_items(
+        self,
+        query: str,
+        cache_key: str | None,
+        *,
+        include_fixture: bool,
+    ) -> list[dict[str, str]]:
+        cache = self._cache()
+        key = cache_key or self.cache_key(query)
+        if key in cache:
+            return cache[key]
+        if cache_key and include_fixture and self.fixture_cache_path:
+            fixtures = self._cache(self.fixture_cache_path)
+            if cache_key in fixtures:
+                return fixtures[cache_key]
+        return []
+
+    def store_cache(self, query: str, entries: list[dict[str, str]]) -> None:
+        cache = self._cache()
+        cache[self.cache_key(query)] = entries
+        self.cache_path.parent.mkdir(parents=True, exist_ok=True)
+        self.cache_path.write_text(json.dumps(cache, ensure_ascii=False, indent=2), encoding="utf-8")
 
     def search(self, query: str, *, mode: str, cache_key: str | None = None) -> ToolResult:
         started = time.monotonic()
@@ -50,55 +75,55 @@ class WebSearchTool:
                 error_code="search_disabled",
                 duration_ms=round((time.monotonic() - started) * 1000),
             )
-        if mode == "cache":
-            entries = self._cached_items(query, cache_key)
-            return self._to_result(tool_call_id, query, entries, True, started)
-        if mode != "live":
+        if mode not in {"cache", "live", "auto"}:
             raise ValueError(f"Unsupported search mode: {mode}")
-        try:
-            response = requests.get(
-                "https://html.duckduckgo.com/html/",
-                params={"q": query},
-                headers={"User-Agent": "TruthForge/0.1 course project"},
-                timeout=self.timeout_seconds,
+        if mode in {"cache", "auto"}:
+            entries = self._cached_items(
+                query,
+                cache_key,
+                include_fixture=mode == "cache",
             )
-            response.raise_for_status()
-            entries = self._parse_duckduckgo(response.text)
-            return self._to_result(tool_call_id, query, entries, False, started)
-        except requests.RequestException as error:
+            if entries:
+                return self._to_result(tool_call_id, query, entries, True, started)
+            if mode == "cache":
+                return self._to_result(tool_call_id, query, [], True, started)
+        if self.provider is None:
             return ToolResult(
                 tool_call_id=tool_call_id,
                 tool_name="web_search",
                 status="error",
                 input_summary=query,
-                error_code=type(error).__name__,
+                error_code="missing_tavily_api_key",
+                duration_ms=round((time.monotonic() - started) * 1000),
+            )
+        try:
+            entries = [self._entry(item) for item in self.provider.search(query, max_results=self.max_results)]
+            return self._to_result(tool_call_id, query, entries, False, started)
+        except SearchProviderError as error:
+            return ToolResult(
+                tool_call_id=tool_call_id,
+                tool_name="web_search",
+                status="error",
+                input_summary=query,
+                error_code=str(error),
                 duration_ms=round((time.monotonic() - started) * 1000),
             )
 
     @staticmethod
-    def _parse_duckduckgo(html: str) -> list[dict[str, str]]:
-        pattern = re.compile(
-            r'class="result__a"[^>]*href="(?P<url>[^"]+)"[^>]*>(?P<title>.*?)</a>.*?'
-            r'class="result__snippet"[^>]*>(?P<snippet>.*?)</a>',
-            re.DOTALL,
-        )
-        entries: list[dict[str, str]] = []
-        for match in pattern.finditer(html):
-            raw_url = re.sub(r"<.*?>", "", match.group("url"))
-            parsed = parse_qs(urlparse(unquote(raw_url)).query)
-            url = parsed.get("uddg", [raw_url])[0]
-            entries.append(
-                {
-                    "title": re.sub(r"<.*?>", "", match.group("title")).strip(),
-                    "url": url,
-                    "snippet": re.sub(r"<.*?>", "", match.group("snippet")).strip(),
-                    "source_type": "unknown",
-                    "publisher": "DuckDuckGo result",
-                    "published_at": "",
-                    "stance": "neutral",
-                }
-            )
-        return entries[:5]
+    def _entry(item: SearchResult) -> dict[str, str]:
+        return {
+            "title": item.title,
+            "url": item.url,
+            "snippet": item.snippet,
+            "source_type": "unknown",
+            "publisher": item.domain,
+            "published_at": item.published_at or "",
+            "provider": item.provider,
+            "raw_content": item.raw_content or "",
+            "snapshot_path": "",
+            "content_hash": "",
+            "stance": "neutral",
+        }
 
     @staticmethod
     def _to_result(
@@ -111,21 +136,31 @@ class WebSearchTool:
         items = [
             ToolItem(
                 source=Source(
-                    id=f"web_{index}_{uuid.uuid5(uuid.NAMESPACE_URL, entry['url']).hex[:10]}",
+                    id=f"web_{uuid.uuid5(uuid.NAMESPACE_URL, entry['url']).hex[:12]}",
                     title=entry["title"],
                     locator=entry["url"],
                     source_type=entry.get("source_type", "unknown"),
                     publisher=entry.get("publisher") or None,
                     published_at=entry.get("published_at") or None,
                     has_original_link=True,
-                    independence_group=entry["url"],
+                    independence_group=urlparse(entry["url"]).netloc or entry["url"],
+                    provider=entry.get("provider") or None,
+                    content_hash=entry.get("content_hash") or None,
+                    snapshot_path=entry.get("snapshot_path") or None,
+                    access_status="available"
+                    if entry.get("content_hash") and entry.get("snapshot_path")
+                    else "not_checked",
+                    snapshot_status="stored"
+                    if entry.get("content_hash") and entry.get("snapshot_path")
+                    else "missing",
                 ),
                 quote=entry["snippet"],
+                raw_content=entry.get("raw_content") or None,
                 stance=entry.get("stance", "neutral"),
                 relevance=0.65,
-                directness=0.45,
+                directness=0.65 if entry.get("raw_content") else 0.45,
             )
-            for index, entry in enumerate(entries)
+            for entry in entries
         ]
         return ToolResult(
             tool_call_id=tool_call_id,

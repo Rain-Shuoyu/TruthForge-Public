@@ -1,5 +1,6 @@
 """Agent exports."""
 
+from truthforge.agents.baseline import BaselineAgent
 from truthforge.agents.claim import ClaimAgent
 from truthforge.agents.contradiction import ContradictionAgent
 from truthforge.agents.credibility import CredibilityAgent
@@ -10,6 +11,7 @@ from truthforge.agents.timeline import TimelineAgent
 from truthforge.agents.verdict import VerdictAgent
 
 __all__ = [
+    "BaselineAgent",
     "ClaimAgent",
     "ContradictionAgent",
     "CredibilityAgent",

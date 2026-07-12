@@ -1,6 +1,9 @@
 official: 0.95
 academic: 0.92
 standards_body: 0.90
+government: 0.90
+manufacturer_official: 0.82
+evaluation_fixture: 0.70
 fact_check: 0.82
 mainstream_media: 0.72
 manufacturer: 0.68

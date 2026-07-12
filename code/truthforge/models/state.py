@@ -6,11 +6,14 @@ from typing import TypedDict
 
 from truthforge.models.domain import (
     AgentReview,
+    CitationIssue,
     Claim,
     Contradiction,
     CredibilityAssessment,
     Evidence,
+    EvidenceAction,
     HypothesisScore,
+    KeyConclusion,
     MemoryHit,
     RedTeamIssue,
     TimelineConflict,
@@ -27,8 +30,15 @@ class RunOptions(TypedDict, total=False):
     max_revision_count: int
     max_total_graph_steps: int
     rag_top_k: int
+    allowed_source_ids: list[str] | None
     memory_top_k: int
     fake_model: bool
+    profile: str
+    enable_reflection: bool
+    enable_case_memory: bool
+    memory_commit_enabled: bool
+    run_mode: str
+    evaluation_mode: bool
 
 
 class TruthForgeState(TypedDict, total=False):
@@ -39,9 +49,15 @@ class TruthForgeState(TypedDict, total=False):
     claims: list[Claim]
     memory_hits: list[MemoryHit]
     evidence_finished_claim_ids: list[str]
+    evidence_actions: list[EvidenceAction]
     forced_evidence_claim_ids: list[str]
     sources: dict[str, object]
     evidence_pool: list[Evidence]
+    key_conclusions: list[KeyConclusion]
+    citation_errors: list[CitationIssue]
+    allowed_evidence_by_claim: dict[str, list[str]]
+    citation_repair_count: int
+    citation_guard_passed: bool
     credibility_assessments: list[CredibilityAssessment]
     agent_reviews: list[AgentReview]
     timeline_events: list[TimelineEvent]

@@ -1,0 +1,145 @@
+version: 1
+retrieved_at: "2026-07-11"
+sources:
+  - source_id: S_APPLE_CHARGE
+    title: Charge and maintain your iPhone battery
+    organization: Apple
+    url: https://support.apple.com/en-us/105105
+    source_type: manufacturer_official
+    published_at: "2025-04-08"
+    access_status: available
+    snapshot_status: stored
+    snapshot_path: data/source_snapshots/S_APPLE_CHARGE.md
+    content_hash: sha256:519e8ff3bdc8fa9af0c8953229b94c7685cd801f7ee0124515bec9d319658c87
+    applicable_claim_ids: [C1, C2, C3]
+    fact_ids: [F01, F02, F03]
+
+  - source_id: S_APPLE_SAFETY
+    title: Important safety information for iPhone
+    organization: Apple
+    url: https://support.apple.com/zh-cn/guide/iphone/iph301fc905/ios
+    source_type: manufacturer_official
+    published_at: null
+    access_status: available
+    snapshot_status: stored
+    snapshot_path: data/source_snapshots/S_APPLE_SAFETY.md
+    content_hash: sha256:f7d1388fd7789d8e0e0957039d55866700c27b50ba1cf276efdb20193c34c6bc
+    applicable_claim_ids: [C3, C4]
+    fact_ids: [F03, F04]
+
+  - source_id: S_APPLE_ADAPTER
+    title: About Apple USB power adapters
+    organization: Apple
+    url: https://support.apple.com/en-us/120548
+    source_type: manufacturer_official
+    published_at: "2024-07-11"
+    access_status: available
+    snapshot_status: stored
+    snapshot_path: data/source_snapshots/S_APPLE_ADAPTER.md
+    content_hash: sha256:004fa92e594f28d6c1391a8b6e50fa7cbe38b4d09d36cb08a8b746a8ba5aa964
+    applicable_claim_ids: [C4]
+    fact_ids: [F04]
+
+  - source_id: S_SAMSUNG_CHARGING
+    title: Curiosities about the battery of your Galaxy phone
+    organization: Samsung
+    url: https://www.samsung.com/latin_en/support/mobile-devices/battery-curiosities-about-the-battery/
+    source_type: manufacturer_official
+    published_at: "2023-05-26"
+    access_status: available
+    snapshot_status: stored
+    snapshot_path: data/source_snapshots/S_SAMSUNG_CHARGING.md
+    content_hash: sha256:a96043e65b77f70b5886494796666bf84d232f86ea8d891c1c351ea0a861a394
+    applicable_claim_ids: [C1, C3, C4]
+    fact_ids: [F01, F03, F04]
+
+  - source_id: S_USFA_BATTERY
+    title: Lithium-Ion Battery Safety for Electronic Devices
+    organization: U.S. Fire Administration
+    url: https://www.usfa.fema.gov/downloads/pdf/publications/lithium-ion-battery-safety-handout.pdf
+    source_type: government
+    published_at: null
+    access_status: available
+    snapshot_status: stored
+    snapshot_path: data/source_snapshots/S_USFA_BATTERY.md
+    content_hash: sha256:24f27262cd44ca6e6af2164b7d1322cca3e089a3457451d9366776914894c2e9
+    applicable_claim_ids: [C3, C4]
+    fact_ids: [F03, F04]
+
+  - source_id: S_FTC_QR
+    title: Scammers hide harmful links in QR codes to steal your information
+    organization: U.S. Federal Trade Commission
+    url: https://consumer.ftc.gov/consumer-alerts/2023/12/scammers-hide-harmful-links-qr-codes-steal-your-information
+    source_type: government
+    published_at: "2023-12"
+    access_status: available
+    snapshot_status: stored
+    snapshot_path: data/source_snapshots/S_FTC_QR.md
+    content_hash: sha256:72e7d4e431a0eacb48345ba58ee0d75f59afac57fb4c1fe2c6256f5787292383
+    applicable_claim_ids: [C_QR_01]
+    fact_ids: [F_QR_01, F_QR_02]
+
+  - source_id: S_E02_ORIGINAL_NEWS
+    title: Controlled historical-news fixture for old-news verification
+    organization: TruthForge evaluation fixture
+    url: fixture://old-news/original-2023
+    source_type: evaluation_fixture
+    published_at: "2023-06-01"
+    access_status: available
+    snapshot_status: stored
+    snapshot_path: data/source_snapshots/S_E02_ORIGINAL_NEWS.md
+    content_hash: sha256:f69a555b2d7ce6796209c1441743019f65c67353806b7d928c1e832357196edf
+    applicable_claim_ids: [C_TIME_01]
+    fact_ids: [F_TIME_01]
+
+  - source_id: S_E02_REPOST
+    title: Controlled later-repost fixture for old-news verification
+    organization: TruthForge evaluation fixture
+    url: fixture://old-news/repost-2025
+    source_type: evaluation_fixture
+    published_at: "2025-07-01"
+    access_status: available
+    snapshot_status: stored
+    snapshot_path: data/source_snapshots/S_E02_REPOST.md
+    content_hash: sha256:d7d7e41a8f8c9832f6b381bc2b6354ff5b69b20506d3795b76536748b65482a6
+    applicable_claim_ids: [C_TIME_01]
+    fact_ids: [F_TIME_02, F_TIME_03]
+
+  - source_id: S_CPSC_BATTERIES
+    title: Batteries
+    organization: U.S. Consumer Product Safety Commission
+    url: https://www.cpsc.gov/Regulations-Laws--Standards/Voluntary-Standards/Topics/Batteries
+    source_type: government
+    published_at: null
+    access_status: available
+    snapshot_status: stored
+    snapshot_path: data/source_snapshots/S_CPSC_BATTERIES.md
+    content_hash: sha256:612fee1b56e0a81d8a3b4119fee3d3cc02175eb59ce43294c308df5658c822c5
+    applicable_claim_ids: [C3, C4]
+    fact_ids: [F03, F04]
+
+  - source_id: S_GOOGLE_PIXEL_CHARGING
+    title: Charge your Pixel phone
+    organization: Google
+    url: https://support.google.com/pixelphone/answer/7106961?hl=en
+    source_type: manufacturer_official
+    published_at: null
+    access_status: available
+    snapshot_status: stored
+    snapshot_path: data/source_snapshots/S_GOOGLE_PIXEL_CHARGING.md
+    content_hash: sha256:48f1c6655e5398908ac602c95cc692c5df9ca565c5dab852b769af150abebb6e
+    applicable_claim_ids: [C3, C4]
+    fact_ids: [F03, F04]
+
+  - source_id: S_SAMSUNG_BATTERY_CARE
+    title: Galaxy Battery - Care and Maintenance
+    organization: Samsung
+    url: https://www.samsung.com/us/support/galaxy-battery/care-and-maintenance/
+    source_type: manufacturer_official
+    published_at: null
+    access_status: available
+    snapshot_status: stored
+    snapshot_path: data/source_snapshots/S_SAMSUNG_BATTERY_CARE.md
+    content_hash: sha256:dccf03de3b6288b423dc4a5bf33d38943db35b5b4819634a8437826bda961444
+    applicable_claim_ids: [C3, C4]
+    fact_ids: [F03, F04]

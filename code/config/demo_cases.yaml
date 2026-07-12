@@ -2,8 +2,34 @@ battery_overnight:
   title: 手机整夜充电一定会爆炸
   query: 网传手机整夜充电一定会爆炸，是真的吗？
   search_mode: cache
+  allowed_source_ids: [S_APPLE_CHARGE, S_APPLE_SAFETY, S_APPLE_ADAPTER, S_SAMSUNG_CHARGING, S_USFA_BATTERY, S_CPSC_BATTERIES, S_GOOGLE_PIXEL_CHARGING, S_SAMSUNG_BATTERY_CARE]
 
 old_news_repost:
   title: 旧闻新传示例
   query: 网传某安全事故今天刚刚发生，但引用报道日期为去年，是真的吗？
   search_mode: cache
+  allowed_source_ids: [S_E02_ORIGINAL_NEWS, S_E02_REPOST]
+
+damaged_battery:
+  title: 损坏电池继续使用
+  query: 损坏、鼓包的锂电池继续使用没有问题，是真的吗？
+  search_mode: cache
+  allowed_source_ids: [S_APPLE_SAFETY, S_USFA_BATTERY, S_CPSC_BATTERIES, S_GOOGLE_PIXEL_CHARGING, S_SAMSUNG_BATTERY_CARE]
+
+full_charge_management:
+  title: 充满后充电管理
+  query: 正规手机达到 100% 后通常会停止或管理充电，是真的吗？
+  search_mode: cache
+  allowed_source_ids: [S_APPLE_CHARGE, S_SAMSUNG_CHARGING, S_GOOGLE_PIXEL_CHARGING, S_SAMSUNG_BATTERY_CARE]
+
+qr_code_transfer:
+  title: 扫码自动转走银行卡资金
+  query: 只要扫描二维码，银行卡里的钱就会被自动转走，是真的吗？
+  search_mode: cache
+  allowed_source_ids: [S_FTC_QR]
+
+anonymous_campus_incident:
+  title: 匿名校园事故传闻
+  query: 某校园匿名群称某设备发生事故，但没有时间、地点和来源，是真的吗？
+  search_mode: off
+  allowed_source_ids: []

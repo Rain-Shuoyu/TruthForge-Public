@@ -14,6 +14,7 @@ class EvidenceAgent(BaseAgent):
         claim: Claim,
         *,
         has_rag_evidence: bool,
+        rag_searched: bool,
         has_web_evidence: bool,
         rag_evidence_sufficient: bool,
         web_calls: int,
@@ -21,9 +22,9 @@ class EvidenceAgent(BaseAgent):
         memory_hits: list[MemoryHit],
         fake_model: bool,
     ) -> EvidenceAction:
-        if not has_rag_evidence:
+        if not rag_searched:
             action = "rag_search"
-            reason = "当前主张尚无本地可追溯证据，先检索本地知识库。"
+            reason = "当前主张尚未检索本地知识库，先查询可追溯资料。"
         elif rag_evidence_sufficient and not any(
             word in claim.text for word in ("今天", "刚刚", "去年", "日期", "时间")
         ):
@@ -37,12 +38,15 @@ class EvidenceAgent(BaseAgent):
             reason = "已达到当前检索预算或证据覆盖足以进入下一阶段。"
         verified_hits = [hit for hit in memory_hits if hit.quality_status == "verified"]
         strategy = verified_hits[0].strategy if verified_hits else []
+        memory_ids = [hit.memory_id for hit in verified_hits]
         query = f"{claim.text} {' '.join(strategy[:2])}".strip()
         fixture = {
             "action": action,
             "claim_id": claim.id,
             "query": query,
             "action_reason": reason,
+            "memory_strategy_applied": bool(strategy),
+            "memory_ids": memory_ids,
         }
         return self._call(
             EvidenceAction,
@@ -50,6 +54,7 @@ class EvidenceAgent(BaseAgent):
                 "claim": claim.model_dump(),
                 "coverage": {
                     "rag": has_rag_evidence,
+                    "rag_searched": rag_searched,
                     "web": has_web_evidence,
                     "rag_evidence_sufficient": rag_evidence_sufficient,
                 },

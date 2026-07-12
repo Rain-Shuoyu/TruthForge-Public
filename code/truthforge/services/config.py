@@ -39,6 +39,11 @@ class Settings:
     model_timeout_seconds: int
     model_max_retries: int
     search_mode: str
+    search_provider: str
+    tavily_api_key: str
+    max_search_results: int
+    max_extracts_per_search: int
+    text_extract_timeout_seconds: int
     max_search_steps_per_claim: int
     max_web_calls_per_claim: int
     max_revision_count: int
@@ -77,6 +82,11 @@ def load_settings() -> Settings:
         model_timeout_seconds=int(read("MODEL_TIMEOUT_SECONDS", 30)),
         model_max_retries=int(read("MODEL_MAX_RETRIES", 1)),
         search_mode=str(read("SEARCH_MODE", "cache")),
+        search_provider=str(read("SEARCH_PROVIDER", "tavily")),
+        tavily_api_key=os.getenv("TAVILY_API_KEY", ""),
+        max_search_results=int(read("MAX_SEARCH_RESULTS", 4)),
+        max_extracts_per_search=int(read("MAX_EXTRACTS_PER_SEARCH", 2)),
+        text_extract_timeout_seconds=int(read("TEXT_EXTRACT_TIMEOUT_SECONDS", 12)),
         max_search_steps_per_claim=int(read("MAX_SEARCH_STEPS_PER_CLAIM", 4)),
         max_web_calls_per_claim=int(read("MAX_WEB_CALLS_PER_CLAIM", 1)),
         max_revision_count=int(read("MAX_REVISION_COUNT", 2)),

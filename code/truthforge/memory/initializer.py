@@ -9,7 +9,7 @@ from truthforge.tools.rag import RagTool
 
 def initialize_data(settings: Settings) -> dict[str, int]:
     runtime_dir = settings.runtime_dir
-    rag_tool = RagTool(runtime_dir / "chroma_knowledge", settings.code_root / "data" / "rag_docs")
+    rag_tool = RagTool(runtime_dir / "chroma_knowledge", settings.code_root)
     memory_tool = CaseMemoryTool(
         runtime_dir / "case_memory.sqlite3", runtime_dir / "chroma_case_memory"
     )

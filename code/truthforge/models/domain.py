@@ -50,6 +50,14 @@ class Source(BaseModel):
     is_anonymous: bool = False
     has_marketing_language: bool = False
     independence_group: str | None = None
+    content_hash: str | None = None
+    snapshot_path: str | None = None
+    access_status: Literal["available", "temporarily_unavailable", "invalid", "not_checked"] = (
+        "not_checked"
+    )
+    snapshot_status: Literal["stored", "missing", "corrupted"] = "missing"
+    provider: str | None = None
+    fact_ids: list[str] = Field(default_factory=list)
 
 
 class Evidence(BaseModel):
@@ -62,6 +70,12 @@ class Evidence(BaseModel):
     date: str | None = None
     extraction_method: str
     relevance: float = Field(ge=0.0, le=1.0, default=0.5)
+    status: Literal["valid", "snippet_only", "invalid", "withdrawn"] = "valid"
+    tool_call_id: str | None = None
+    chunk_id: str | None = None
+    content_hash: str | None = None
+    fact_ids: list[str] = Field(default_factory=list)
+    independence_group: str | None = None
 
 
 class CredibilityAssessment(BaseModel):
@@ -153,6 +167,7 @@ class MemoryHit(BaseModel):
 class ToolItem(BaseModel):
     source: Source
     quote: str
+    raw_content: str | None = None
     stance: Stance
     relevance: float = Field(ge=0.0, le=1.0, default=0.5)
     directness: float = Field(ge=0.0, le=1.0, default=0.5)
@@ -175,11 +190,37 @@ class EvidenceAction(BaseModel):
     claim_id: str
     query: str
     action_reason: str = Field(min_length=3)
+    memory_strategy_applied: bool = False
+    memory_ids: list[str] = Field(default_factory=list)
+
+
+class KeyConclusion(BaseModel):
+    conclusion_id: str
+    claim_id: str
+    text: str = Field(min_length=3)
+    evidence_ids: list[str] = Field(default_factory=list)
+    support_status: Literal["supported", "partially_supported", "insufficient_evidence"]
 
 
 class ExplanationOutput(BaseModel):
-    full_report: str
+    key_conclusions: list[KeyConclusion] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)
     short_report: str
+
+
+class CitationIssue(BaseModel):
+    code: str
+    conclusion_id: str | None = None
+    claim_id: str | None = None
+    evidence_id: str | None = None
+    message: str
+
+
+class CitationGuardResult(BaseModel):
+    passed: bool
+    issues: list[CitationIssue] = Field(default_factory=list)
+    allowed_evidence_by_claim: dict[str, list[str]] = Field(default_factory=dict)
+    downgraded_claim_ids: list[str] = Field(default_factory=list)
 
 
 class AgentEvent(BaseModel):

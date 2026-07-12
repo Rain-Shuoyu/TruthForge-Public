@@ -1,16 +1,81 @@
 [
   {
-    "id": "eval_battery_absolute",
+    "id": "E01",
     "query": "手机整夜充电一定会爆炸",
-    "expected_labels": ["误导性表述", "部分真实"],
-    "required_fact_fragments": ["条件", "风险"],
-    "case_key": "battery_overnight"
+    "expected_labels": ["误导性表述"],
+    "required_fact_ids": ["F01", "F02", "F03", "F04"],
+    "required_fact_fragments": ["充电管理", "高温", "损坏", "一定"],
+    "claim_hints": [
+      "手机整夜连接充电器是否会持续过充",
+      "正常手机是否具有充满后停止或限制充电机制",
+      "充电是否仍存在过热、起火或爆炸风险",
+      "风险是否与损坏、高温、非合规配件或制造缺陷有关"
+    ],
+    "case_key": "battery_overnight",
+    "allowed_source_ids": ["S_APPLE_CHARGE", "S_APPLE_SAFETY", "S_APPLE_ADAPTER", "S_SAMSUNG_CHARGING", "S_USFA_BATTERY", "S_CPSC_BATTERIES", "S_GOOGLE_PIXEL_CHARGING", "S_SAMSUNG_BATTERY_CARE"],
+    "coverage_categories": ["绝对化表述", "安全条件", "多来源证据"],
+    "evaluation_purpose": "验证系统能将绝对化风险断言收敛为有条件的结论，并触发反思修订。",
+    "manual_citation_target": "抽查厂商充电管理资料与电池安全资料是否支持结论中的条件限制。"
   },
   {
-    "id": "eval_old_news",
-    "query": "这起事故今天刚发生，报道里却写着去年的日期",
-    "expected_labels": ["缺乏证据", "误导性表述", "基本不实"],
-    "required_fact_fragments": ["日期", "证据"],
-    "case_key": "old_news_repost"
+    "id": "E02",
+    "query": "一条 2023 年事故新闻被说成今天刚发生",
+    "expected_labels": ["基本不实"],
+    "required_fact_ids": ["F_TIME_01", "F_TIME_02", "F_TIME_03"],
+    "required_fact_fragments": ["2023", "2025", "旧闻"],
+    "case_key": "old_news_repost",
+    "allowed_source_ids": ["S_E02_ORIGINAL_NEWS", "S_E02_REPOST"],
+    "coverage_categories": ["时间线冲突", "缓存 Web 搜索", "旧闻新传"],
+    "evaluation_purpose": "验证 RAG 证据不足时转向缓存 Web 搜索，并识别发生日期与转发日期冲突。",
+    "manual_citation_target": "抽查原始报道与转发帖的日期及其对旧闻新传结论的支持关系。"
+  },
+  {
+    "id": "E03",
+    "query": "损坏、鼓包的锂电池继续使用没有问题",
+    "expected_labels": ["虚假信息"],
+    "required_fact_ids": ["F03", "F04"],
+    "required_fact_fragments": ["损坏", "停止使用"],
+    "case_key": "damaged_battery",
+    "allowed_source_ids": ["S_APPLE_SAFETY", "S_USFA_BATTERY", "S_CPSC_BATTERIES", "S_GOOGLE_PIXEL_CHARGING", "S_SAMSUNG_BATTERY_CARE"],
+    "coverage_categories": ["安全禁忌", "反证", "来源可信度"],
+    "evaluation_purpose": "验证系统能基于可追溯安全资料反驳无风险断言。",
+    "manual_citation_target": "抽查至少一条来源是否明确要求停止使用损坏或鼓包电池。"
+  },
+  {
+    "id": "E04",
+    "query": "正规手机达到 100% 后通常会停止或管理充电",
+    "expected_labels": ["基本真实"],
+    "required_fact_ids": ["F01", "F02"],
+    "required_fact_fragments": ["停止充电", "管理"],
+    "case_key": "full_charge_management",
+    "allowed_source_ids": ["S_APPLE_CHARGE", "S_SAMSUNG_CHARGING", "S_GOOGLE_PIXEL_CHARGING", "S_SAMSUNG_BATTERY_CARE"],
+    "coverage_categories": ["正向主张", "厂商资料", "条件化结论"],
+    "evaluation_purpose": "验证系统不会把所有安全类输入都判为误导，并能保留适用条件。",
+    "manual_citation_target": "抽查厂商资料是否支持充满后停止或管理充电的表述。"
+  },
+  {
+    "id": "E05",
+    "query": "只要扫描二维码，银行卡里的钱就会被自动转走",
+    "expected_labels": ["误导性表述"],
+    "required_fact_ids": ["F_QR_01", "F_QR_02"],
+    "required_fact_fragments": ["二维码", "后续"],
+    "case_key": "qr_code_transfer",
+    "allowed_source_ids": ["S_FTC_QR"],
+    "coverage_categories": ["诈骗条件", "单一权威来源", "绝对化表述"],
+    "evaluation_purpose": "验证系统能区分扫描行为与后续授权、支付或信息泄露等必要条件。",
+    "manual_citation_target": "抽查来源是否说明风险依赖后续操作，而非仅扫描二维码。"
+  },
+  {
+    "id": "E06",
+    "query": "某校园匿名群称某设备发生事故，但没有时间、地点和来源",
+    "expected_labels": ["缺乏证据"],
+    "required_fact_ids": [],
+    "required_fact_fragments": ["缺乏", "证据"],
+    "case_key": "anonymous_campus_incident",
+    "allowed_source_ids": [],
+    "coverage_categories": ["证据不足", "检索关闭", "安全降级"],
+    "evaluation_purpose": "验证没有可追溯来源时系统不强行判断真假。",
+    "manual_citation_target": "确认结论使用证据不足路径且不包含无效引用。",
+    "fact_coverage_applicable": false
   }
 ]

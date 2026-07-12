@@ -19,7 +19,7 @@ cases = load_demo_cases()
 case_key = st.selectbox("选择 Demo 案例", options=["自定义", *cases])
 default_query = "" if case_key == "自定义" else str(cases[case_key]["query"])
 query = st.text_area("输入待核查传闻", value=default_query, height=100)
-search_mode = st.selectbox("搜索模式", ["cache", "live", "off"], index=0)
+search_mode = st.selectbox("搜索模式", ["cache", "live", "auto", "off"], index=0)
 fake_model = st.checkbox("离线确定性模型", value=True)
 
 if st.button("开始核查", type="primary", disabled=not query.strip()):
