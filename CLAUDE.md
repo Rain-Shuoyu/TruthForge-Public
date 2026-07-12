@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Working directory and environment
 
-The Python application lives in `code/`; run application, test, and quality commands from that directory. Use the Conda environment, never a `venv`:
+The repository root is the Python application root; run application, test, and quality commands there. Use the Conda environment, never a `venv`:
 
 ```bash
 conda env create -f environment.yml
@@ -73,4 +73,4 @@ Tests are organized by scope under `tests/unit/`, `tests/integration/`, and `tes
 
 ## Configuration
 
-`truthforge/services/config.py` merges `config/model_config.yaml` with `TRUTHFORGE_*` environment overrides and loads `.env` from `code/`. `pyproject.toml` targets Python 3.11; Ruff selects `E`, `F`, `I`, and `UP` (line length 100, with `E501` ignored).
+`truthforge/services/config.py` merges `config/model_config.yaml` with `TRUTHFORGE_*` environment overrides and loads `.env` from the repository root. `pyproject.toml` targets Python 3.11; Ruff selects `E`, `F`, `I`, and `UP` (line length 100, with `E501` ignored).

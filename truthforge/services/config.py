@@ -9,10 +9,11 @@ from typing import Any
 
 import yaml
 
-CODE_ROOT = Path(__file__).resolve().parents[2]
-CONFIG_DIR = CODE_ROOT / "config"
-DATA_DIR = CODE_ROOT / "data"
-OUTPUTS_DIR = CODE_ROOT / "outputs"
+from truthforge.paths import CONFIG_DIR, DATA_DIR, OUTPUTS_DIR, REPOSITORY_ROOT
+
+CODE_ROOT = REPOSITORY_ROOT
+
+__all__ = ["CODE_ROOT", "CONFIG_DIR", "DATA_DIR", "OUTPUTS_DIR", "REPOSITORY_ROOT"]
 
 
 def _load_env_file(path: Path) -> None:

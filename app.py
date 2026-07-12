@@ -2,16 +2,13 @@
 
 from __future__ import annotations
 
-import sys
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
 import streamlit as st
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from main import run  # noqa: E402
-from truthforge.services.config import load_demo_cases  # noqa: E402
+from main import run
+from truthforge.services.config import load_demo_cases
 
 
 def render_app(

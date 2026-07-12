@@ -8,8 +8,9 @@ import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
 
-ROOT_FILES = {"code", "实验报告.pdf"}
-REQUIRED_CODE_FILES = {
+SUBMISSION_ROOT_ENTRIES = {"code", "实验报告.pdf"}
+SUBMISSION_APP_DIR = "code"
+REQUIRED_APP_FILES = {
     "README.md",
     "environment.yml",
     "requirements.txt",
@@ -32,10 +33,14 @@ def _archive_paths(archive: zipfile.ZipFile) -> list[PurePosixPath]:
 def _validate_structure(paths: list[PurePosixPath]) -> list[str]:
     errors: list[str] = []
     roots = {path.parts[0] for path in paths if path.parts}
-    if roots != ROOT_FILES:
+    if roots != SUBMISSION_ROOT_ENTRIES:
         errors.append("压缩包根目录必须且只能包含 code/ 和 实验报告.pdf")
-    code_paths = {path.as_posix().removeprefix("code/") for path in paths if path.parts[0] == "code"}
-    missing = sorted(REQUIRED_CODE_FILES - code_paths)
+    submission_app_paths = {
+        path.as_posix().removeprefix(f"{SUBMISSION_APP_DIR}/")
+        for path in paths
+        if path.parts[0] == SUBMISSION_APP_DIR
+    }
+    missing = sorted(REQUIRED_APP_FILES - submission_app_paths)
     if missing:
         errors.append(f"压缩包缺少必要文件：{missing}")
     forbidden = [path.as_posix() for path in paths if path.name in FORBIDDEN_NAMES]
@@ -65,10 +70,10 @@ def _validate_manifest(archive: zipfile.ZipFile) -> list[str]:
         archive.extractall(destination)
         import sys
 
-        sys.path.insert(0, str(destination / "code"))
+        sys.path.insert(0, str(destination / SUBMISSION_APP_DIR))
         from truthforge.services.source_manifest import load_source_manifest
 
-        manifest = load_source_manifest(destination / "code")
+        manifest = load_source_manifest(destination / SUBMISSION_APP_DIR)
         return manifest.verify()
 
 

@@ -1,13 +1,10 @@
-# Claude Code session artifacts
-.claude/
-
-# Local Python and test caches
+.env
+__pycache__/
+*.py[cod]
 .pytest_cache/
 .ruff_cache/
-
-# Generated delivery bundles and local build products
-*.zip
-/report/
-
-# Generated application outputs
-/code/outputs/
+data/runtime/
+outputs/
+artifacts/
+docs/legacy/
+.claude/

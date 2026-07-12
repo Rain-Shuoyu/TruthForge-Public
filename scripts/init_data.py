@@ -6,8 +6,8 @@ import json
 import sys
 from pathlib import Path
 
-CODE_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(CODE_ROOT))
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPOSITORY_ROOT))
 
 from truthforge.memory import initialize_data  # noqa: E402
 from truthforge.services.config import load_settings  # noqa: E402

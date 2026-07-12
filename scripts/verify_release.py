@@ -1,4 +1,4 @@
-"""Run deterministic pre-release validation from the code directory."""
+"""Run deterministic pre-release validation from the repository root."""
 
 from __future__ import annotations
 
@@ -10,11 +10,11 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-CODE_ROOT = Path(__file__).resolve().parents[1]
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 
 
 def _run(command: list[str]) -> dict[str, object]:
-    completed = subprocess.run(command, cwd=CODE_ROOT, text=True, capture_output=True, check=False)
+    completed = subprocess.run(command, cwd=REPOSITORY_ROOT, text=True, capture_output=True, check=False)
     return {
         "command": command,
         "returncode": completed.returncode,
@@ -50,7 +50,7 @@ def main() -> None:
         "checks": results,
         "passed": all(result["returncode"] == 0 for result in results),
     }
-    output = CODE_ROOT / "outputs" / "release_validation.json"
+    output = REPOSITORY_ROOT / "outputs" / "release_validation.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False, indent=2))

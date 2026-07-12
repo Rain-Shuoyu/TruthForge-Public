@@ -2,12 +2,13 @@
 
 TruthForge 是一个面向互联网传闻的多智能体事实核查系统。它以 LangGraph 编排 Claim、Evidence、Credibility、Timeline、Contradiction、Verdict、Red Team 与 Explanation 八个 Agent，并通过有界 ReAct 检索、Reflection 审核、Evidence Registry 与 Citation Guard 形成可追溯报告。
 
+[项目主页](docs/index.html) · [设计说明](docs/design.md) · [实施进度](docs/implementation-progress.md)
+
 ## 安装
 
-所有应用、测试和脚本都从 `code/` 目录运行，并使用 Conda：
+所有应用、测试和脚本都从仓库根目录运行，并使用 Conda：
 
 ```bash
-cd code
 conda env create -f environment.yml
 conda activate truthforge
 ```
@@ -58,3 +59,5 @@ conda run -n truthforge python scripts/verify_submission.py /path/to/submission.
 ```
 
 `verify_release.py` 运行语料校验、Ruff、pytest、离线主 Demo 与 6×4 评测，并将摘要写入 `outputs/release_validation.json`。`verify_submission.py` 校验最终 ZIP 仅含 `code/` 与 `实验报告.pdf`、拒绝 `.env`/私钥/缓存与运行产物/本机绝对路径，并重新校验压缩包内受控 source snapshots 的 manifest 哈希。
+
+仓库根目录是开发与运行根目录；提交压缩包则刻意保留课程要求的 `code/` 包装层。打包时将根目录应用文件复制到临时目录的 `code/`，排除 `.env`、`data/runtime/`、`outputs/`、缓存和 `artifacts/`，再与 `实验报告.pdf` 一起压缩并运行提交校验。

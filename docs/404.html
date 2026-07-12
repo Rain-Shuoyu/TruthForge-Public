@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f4f0e7" />
+    <title>404 · TruthForge</title>
+    <style>
+      :root { --bg: #f4f0e7; --surface: #fbf8f1; --line: #c9c2b7; --text: #272625; --muted: #6f6b65; --green: #4d4b46; --red: #6b625b; --amber: #625e57; }
+      * { box-sizing: border-box; }
+      body { display: grid; min-width: 320px; min-height: 100vh; place-items: center; margin: 0; padding: 1rem; background: var(--bg); color: var(--text); font-family: ui-monospace, "SFMono-Regular", "Cascadia Code", "Roboto Mono", Menlo, Consolas, monospace; font-size: 14px; line-height: 1.65; }
+      main { width: min(100%, 44rem); border: 1px solid var(--line); background: var(--surface); }
+      header { display: flex; justify-content: space-between; padding: 0.65rem 0.8rem; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+      .content { padding: clamp(1.5rem, 5vw, 3rem); }
+      .prompt { color: var(--green); }
+      .error { color: var(--red); }
+      h1 { margin: 1.1rem 0; font-size: clamp(1.7rem, 6vw, 2.8rem); font-weight: 500; letter-spacing: -0.06em; line-height: 1.1; }
+      p { max-width: 40rem; margin: 0; color: var(--muted); }
+      a { display: inline-block; margin-top: 1.7rem; color: var(--green); text-decoration: none; }
+      a::before { color: var(--muted); content: "$ "; }
+      a:hover { color: var(--amber); text-decoration: underline; }
+      a:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header><span>TruthForge</span><span class="error">error: 404</span></header>
+      <div class="content">
+        <div><span class="prompt">$</span> truthforge route --resolve <span class="error">/not-found</span></div>
+        <h1>没有找到这个路径。</h1>
+        <p>该页面可能已移动，或链接指向不存在的地址。返回首页继续查看项目与核查工作流。</p>
+        <a href="./">cd ./</a>
+      </div>
+    </main>
+  </body>
+</html>

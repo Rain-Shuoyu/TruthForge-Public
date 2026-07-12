@@ -16,8 +16,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-CODE_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(CODE_ROOT))
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPOSITORY_ROOT))
 
 from main import run  # noqa: E402
 from truthforge.services.config import load_settings  # noqa: E402
@@ -38,7 +38,7 @@ def _digest(path: Path) -> str:
 def _git_revision() -> str | None:
     try:
         return subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], cwd=CODE_ROOT.parent, text=True
+            ["git", "rev-parse", "HEAD"], cwd=REPOSITORY_ROOT, text=True
         ).strip()
     except (OSError, subprocess.CalledProcessError):
         return None
@@ -107,7 +107,7 @@ def _row(
         if event["event_type"] == "route" and event.get("node") == "evidence"
     ]
     memory_plan_changed = any(event.get("memory_ids") for event in memory_routes)
-    report_path = str(CODE_ROOT / "outputs" / "reports" / f"{result['run_id']}.md")
+    report_path = str(REPOSITORY_ROOT / "outputs" / "reports" / f"{result['run_id']}.md")
     return {
         "protocol_version": EVALUATION_PROTOCOL_VERSION,
         "case_id": case["id"],

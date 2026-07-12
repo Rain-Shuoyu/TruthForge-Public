@@ -2,16 +2,16 @@
 # TruthForge 当前实施进度与验收报告
 
 > **报告时间**：2026 年 7 月 12 日
-> **项目目录**：`TruthForge/code/`
+> **项目目录**：`TruthForge/`（仓库根目录）
 > **当前版本状态**：离线演示、受控 6×4 消融与发布前自动验证已完成；当前版本的真实模型/联网 smoke evidence 仍待在冻结 commit 上重新采集。
-> **最近基础提交**：`6a790b0 feat: initialize TruthForge multi-agent verifier`
+> **最近基础提交**：`7adfaef refactor: modularize verification workflow`
 > **说明**：本附录如实记录当前已经完成、已验证和仍待完成的工作；设计目标不等同于已实现功能。API Key、`.env` 与运行数据库均未纳入版本控制或本报告。
 
 ## A.1 完成度总览
 
 | 维度                | 当前状态         | 完成度判断 | 说明                                                                            |
 | ------------------- | ---------------- | ---------- | ------------------------------------------------------------------------------- |
-| 项目工程骨架        | 已完成           | 完成       | 已建立最终提交所需的`code/` 目录、配置、脚本、测试和说明文档。                |
+| 项目工程骨架        | 已完成           | 完成       | 已建立仓库根目录运行结构、配置、脚本、测试和说明文档。                |
 | 多 Agent 系统       | 已完成第一版     | 完成       | 已实现并实际调用 8 个角色明确的 Agent。                                         |
 | LangGraph 编排      | 已完成第一版     | 完成       | 已实现主图、ReAct 检索循环、Reflection 审核循环及循环终止条件。                 |
 | 推理/规划机制       | 已完成           | 完成       | 实现条件式 ReAct 与 Red Team 驱动的 Reflection；简化 ToT 尚未实现。             |
@@ -20,17 +20,17 @@
 | 工具调用            | 已完成           | 完成       | 已实现并验证 RAG、案例记忆、缓存/联网搜索、可信度、时间线及正文抽取工具。       |
 | DeepSeek API 接入   | 已实现；当前版本 smoke 待复采 | 部分完成   | 历史真实运行存在，但发布前需在冻结 commit 记录 provider/model、run ID 与快照 hash。 |
 | Streamlit 演示界面  | 已完成基础版     | 完成       | 已实现输入、Demo、证据、红队、报告展示与下载。                                  |
-| 自动化测试          | 已完成回归覆盖   | 完成       | 2026-07-12 的当前完整回归记录 `pytest -q` 为 **71 passed**，Ruff 与语料校验均通过。 |
+| 自动化测试          | 已完成回归覆盖   | 完成       | 2026-07-12 的当前完整回归记录 `pytest -q` 为 **74 passed**，Ruff 与语料校验均通过。 |
 | 冻结评测与消融实验  | 已完成（受控协议） | 完成       | 6 条冻结案例 × 4 profile = 24 次 fake/cache 运行；仅用于回归与架构对比，不代表真实世界泛化。 |
 | 实验报告 PDF        | 未完成           | 待办       | 需要基于已冻结的运行日志、架构图、评测结果撰写并导出。                                  |
 | 最终 ZIP 与邮件提交 | 未完成           | 待办       | 需在报告完成后 clean-room 复现、打包、检查和提交。                                      |
 
 ## A.2 已实现的工程结构
 
-当前核心实现位于 `code/`，主要目录和作用如下：
+当前核心实现位于仓库根目录，主要目录和作用如下：
 
 ```text
-code/
+./
 ├── app.py                         # Streamlit 演示入口
 ├── main.py                        # CLI 运行入口
 ├── environment.yml                # Miniconda 环境定义
@@ -54,7 +54,7 @@ code/
 └── tests/                         # unit / integration / e2e 测试
 ```
 
-运行生成的 SQLite、Chroma、JSONL 日志和报告会落在 `code/data/runtime/`、`code/outputs/logs/` 与 `code/outputs/reports/`。这些运行产物通过 `.gitignore` 排除，不会被误提交。
+运行生成的 SQLite、Chroma、JSONL 日志和报告会落在 `data/runtime/`、`outputs/logs/` 与 `outputs/reports/`。这些运行产物通过 `.gitignore` 排除，不会被误提交。
 
 ## A.3 多 Agent 实现情况
 
@@ -202,7 +202,6 @@ DeepSeek 兼容层已经过三轮真实调试并最终成功完成端到端运�
 已使用项目当前 `.env` 中的真实配置成功运行：
 
 ```bash
-cd code
 conda activate truthforge
 python main.py \
   --query "手机整夜充电一定会爆炸吗？" \
@@ -247,7 +246,6 @@ d8d54346-0acf-4a1f-b29b-f60b54d91c5a
 截至本报告时间，执行：
 
 ```bash
-cd code
 conda run -n truthforge python scripts/verify_release.py
 ```
 
@@ -277,7 +275,6 @@ conda run -n truthforge python scripts/run_eval.py
 项目统一使用 Miniconda，不使用 Python `venv`：
 
 ```bash
-cd code
 conda env create -f environment.yml
 conda activate truthforge
 ```
@@ -292,7 +289,7 @@ python main.py --case old_news_repost --search-mode cache --fake-model
 
 ### A.10.3 DeepSeek 真实模型
 
-在 `code/.env` 配置真实密钥（不提交）：
+在 `.env` 配置真实密钥（不提交）：
 
 ```dotenv
 OPENAI_API_KEY=你的_API_KEY
