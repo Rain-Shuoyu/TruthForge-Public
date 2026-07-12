@@ -1,0 +1,13 @@
+# Claude Code session artifacts
+.claude/
+
+# Local Python and test caches
+.pytest_cache/
+.ruff_cache/
+
+# Generated delivery bundles and local build products
+*.zip
+/report/
+
+# Generated application outputs
+/code/outputs/

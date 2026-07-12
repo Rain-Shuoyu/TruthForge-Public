@@ -20,7 +20,7 @@
 | 工具调用            | 已完成           | 完成       | 已实现并验证 RAG、案例记忆、缓存/联网搜索、可信度、时间线及正文抽取工具。       |
 | DeepSeek API 接入   | 已实现；当前版本 smoke 待复采 | 部分完成   | 历史真实运行存在，但发布前需在冻结 commit 记录 provider/model、run ID 与快照 hash。 |
 | Streamlit 演示界面  | 已完成基础版     | 完成       | 已实现输入、Demo、证据、红队、报告展示与下载。                                  |
-| 自动化测试          | 已完成回归覆盖   | 完成       | 2026-07-12 的 release runner 记录 `pytest -q` 为 **66 passed**，Ruff 与语料校验均通过。 |
+| 自动化测试          | 已完成回归覆盖   | 完成       | 2026-07-12 的当前完整回归记录 `pytest -q` 为 **71 passed**，Ruff 与语料校验均通过。 |
 | 冻结评测与消融实验  | 已完成（受控协议） | 完成       | 6 条冻结案例 × 4 profile = 24 次 fake/cache 运行；仅用于回归与架构对比，不代表真实世界泛化。 |
 | 实验报告 PDF        | 未完成           | 待办       | 需要基于已冻结的运行日志、架构图、评测结果撰写并导出。                                  |
 | 最终 ZIP 与邮件提交 | 未完成           | 待办       | 需在报告完成后 clean-room 复现、打包、检查和提交。                                      |
@@ -255,7 +255,7 @@ conda run -n truthforge python scripts/verify_release.py
 
 ```text
 verified 11 stored source snapshots
-66 passed
+71 passed
 All checks passed!
 离线 battery_overnight Demo completed
 ```
@@ -373,4 +373,4 @@ streamlit run app.py
 3. 当前代码已完成三条真实模型、缓存模式的有限验证：手机整夜充电（多来源与 Reflection）、旧闻新传（时间线冲突）和匿名校园事故（证据不足降级）。三条运行均完成，日志显示 8 个 Agent 都进行了真实模型调用；手机案例的联网检索被硬性限制为每个 claim 最多一次。
 4. Contradiction 和 Red Team 已由真实模型的结构化输出驱动 state 与修订路由；Citation Guard 继续拒绝 snippet-only、丢失快照和不存在的 Evidence ID。真实运行中发现的 schema 回显、超出 Web 预算和降级报告残留未引用文本问题均已修复，并通过回归测试。
 
-截至该更新，release runner 记录 **66 passed**、Ruff 通过、语料校验确认 **11** 份存储快照。6×4 评测固定使用 fake-model/cache，并在 `outputs/eval/metadata.json` 中记录版本、哈希与运行环境；它不构成真实模型 6×4 消融实验，也不构成真实模型与 Tavily 联合端到端评测的结论。
+截至该更新，当前完整回归记录 **71 passed**、Ruff 通过、语料校验确认 **11** 份存储快照。6×4 评测固定使用 fake-model/cache，并在 `outputs/eval/metadata.json` 中记录版本、哈希与运行环境；它不构成真实模型 6×4 消融实验，也不构成真实模型与 Tavily 联合端到端评测的结论。
