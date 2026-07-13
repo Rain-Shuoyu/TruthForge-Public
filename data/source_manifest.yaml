@@ -85,6 +85,23 @@ sources:
     url: fixture://old-news/original-2023
     source_type: evaluation_fixture
     published_at: "2023-06-01"
+    provenance:
+      canonical_source_id: S_E02_ORIGINAL_NEWS
+      relationships:
+        - relation: original
+          basis: manifest_declared
+          status: confirmed
+    temporal_observations:
+      - role: event
+        raw_value: "2023-06-01"
+        precision: day
+        basis: manifest_declared
+        status: corroborated
+      - role: publication
+        raw_value: "2023-06-01"
+        precision: day
+        basis: manifest_declared
+        status: asserted
     access_status: available
     snapshot_status: stored
     snapshot_path: data/source_snapshots/S_E02_ORIGINAL_NEWS.md
@@ -98,6 +115,24 @@ sources:
     url: fixture://old-news/repost-2025
     source_type: evaluation_fixture
     published_at: "2025-07-01"
+    provenance:
+      canonical_source_id: S_E02_ORIGINAL_NEWS
+      relationships:
+        - relation: repost
+          related_source_id: S_E02_ORIGINAL_NEWS
+          basis: manifest_declared
+          status: confirmed
+    temporal_observations:
+      - role: event
+        raw_value: "2023-06-01"
+        precision: day
+        basis: manifest_declared
+        status: corroborated
+      - role: repost
+        raw_value: "2025-07-01"
+        precision: day
+        basis: manifest_declared
+        status: asserted
     access_status: available
     snapshot_status: stored
     snapshot_path: data/source_snapshots/S_E02_REPOST.md

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from datetime import date as CalendarDate
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -37,6 +38,41 @@ class ClaimSet(BaseModel):
     claims: list[Claim] = Field(min_length=1)
 
 
+class TemporalObservation(BaseModel):
+    id: str
+    role: Literal["event", "publication", "repost", "retrieval"]
+    raw_value: str
+    normalized_start: CalendarDate | None = None
+    normalized_end: CalendarDate | None = None
+    precision: Literal["day", "month", "year", "unknown"] = "unknown"
+    basis: Literal[
+        "manifest_declared",
+        "structured_metadata",
+        "source_text",
+        "retrieval_timestamp",
+        "review_annotation",
+    ]
+    status: Literal["asserted", "corroborated", "unresolved"] = "asserted"
+    source_id: str
+    evidence_id: str | None = None
+    excerpt: str | None = None
+
+
+class SourceRelationship(BaseModel):
+    source_id: str
+    related_source_id: str | None = None
+    related_locator: str | None = None
+    relation: Literal["original", "repost", "syndication", "quotation", "mirror", "unknown"]
+    basis: Literal[
+        "manifest_declared",
+        "explicit_source_link",
+        "canonical_url_match",
+        "review_annotation",
+        "unknown",
+    ]
+    status: Literal["confirmed", "suspected", "unresolved"] = "unresolved"
+
+
 class Source(BaseModel):
     id: str
     title: str
@@ -50,6 +86,9 @@ class Source(BaseModel):
     is_anonymous: bool = False
     has_marketing_language: bool = False
     independence_group: str | None = None
+    canonical_source_id: str | None = None
+    relationships: list[SourceRelationship] = Field(default_factory=list)
+    temporal_observations: list[TemporalObservation] = Field(default_factory=list)
     content_hash: str | None = None
     snapshot_path: str | None = None
     access_status: Literal["available", "temporarily_unavailable", "invalid", "not_checked"] = (
@@ -76,6 +115,7 @@ class Evidence(BaseModel):
     content_hash: str | None = None
     fact_ids: list[str] = Field(default_factory=list)
     independence_group: str | None = None
+    temporal_observation_ids: list[str] = Field(default_factory=list)
 
 
 class CredibilityAssessment(BaseModel):
@@ -92,18 +132,32 @@ class TimelineEvent(BaseModel):
     id: str
     claim_id: str
     evidence_id: str | None = None
+    source_id: str | None = None
+    observation_id: str | None = None
+    role: Literal["event", "publication", "repost", "retrieval"] = "publication"
     event: str
     date: str | None = None
+    normalized_start: CalendarDate | None = None
+    normalized_end: CalendarDate | None = None
+    precision: Literal["day", "month", "year", "unknown"] = "unknown"
     date_confidence: Literal["high", "medium", "low", "unknown"] = "unknown"
 
 
 class TimelineConflict(BaseModel):
     id: str
     claim_id: str
-    conflict_type: Literal["date_reverse", "old_news_repost", "date_inconsistency"]
+    conflict_type: Literal[
+        "date_reverse",
+        "old_news_repost",
+        "date_inconsistency",
+        "date_uncertain",
+        "event_publication_mismatch",
+    ]
     description: str
     severity: Literal["high", "medium", "low"]
+    certainty: Literal["confirmed", "possible", "unresolved"] = "confirmed"
     related_event_ids: list[str] = Field(default_factory=list)
+    related_observation_ids: list[str] = Field(default_factory=list)
 
 
 class Contradiction(BaseModel):

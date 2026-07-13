@@ -48,7 +48,9 @@ def make_credibility_node(deps: GraphDependencies):
 
 def make_timeline_node(deps: GraphDependencies):
     def timeline_node(state: TruthForgeState) -> dict[str, Any]:
-        events = deps.timeline_tool.extract_events(state.get("evidence_pool", []))
+        events = deps.timeline_tool.extract_events(
+            state.get("evidence_pool", []), sources=state.get("sources", {})
+        )
         claim_texts = {claim.id: claim.text for claim in state.get("claims", [])}
         conflicts = deps.timeline_tool.detect_conflicts(events, claim_texts=claim_texts)
         try:

@@ -25,9 +25,13 @@ class EvidenceRegistry:
             (entry for entry in self.manifest.entries.values() if entry.url == item.source.locator),
             None,
         )
+        source_id = manifest_source.source_id if manifest_source else item.source.id
+        canonical_source_id = (
+            manifest_source.canonical_source_id if manifest_source else item.source.canonical_source_id
+        )
         source = item.source.model_copy(
             update={
-                "id": manifest_source.source_id if manifest_source else item.source.id,
+                "id": source_id,
                 "title": manifest_source.title if manifest_source else item.source.title,
                 "locator": manifest_source.url if manifest_source else item.source.locator,
                 "source_type": manifest_source.source_type
@@ -39,6 +43,16 @@ class EvidenceRegistry:
                 "published_at": manifest_source.published_at
                 if manifest_source
                 else item.source.published_at,
+                "canonical_source_id": canonical_source_id,
+                "relationships": manifest_source.relationships
+                if manifest_source
+                else item.source.relationships,
+                "temporal_observations": manifest_source.temporal_observations
+                if manifest_source
+                else item.source.temporal_observations,
+                "independence_group": canonical_source_id
+                or item.source.independence_group
+                or source_id,
                 "content_hash": manifest_source.content_hash
                 if manifest_source
                 else item.source.content_hash,
@@ -76,7 +90,12 @@ class EvidenceRegistry:
             chunk_id=self._chunk_id(source.id, content_hash),
             content_hash=content_hash,
             fact_ids=source.fact_ids,
-            independence_group=source.independence_group or source.id,
+            independence_group=source.independence_group,
+            temporal_observation_ids=[
+                observation.id
+                for observation in source.temporal_observations
+                if observation.evidence_id is None
+            ],
         )
         return source, evidence
 

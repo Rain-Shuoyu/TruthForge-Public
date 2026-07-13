@@ -52,6 +52,18 @@ def test_same_independence_group_does_not_double_count_evidence():
     assert duplicated == alone
 
 
+def test_canonical_source_group_does_not_double_count_repost_evidence():
+    original = evidence("E1", stance="against", group="S_ORIGINAL")
+    repost = evidence("E2", stance="against", group="S_ORIGINAL", directness=0.4, relevance=0.4)
+
+    alone = calculate_claim_confidence("C1", [original], [assessment("E1")])
+    grouped = calculate_claim_confidence(
+        "C1", [original, repost], [assessment("E1"), assessment("E2")]
+    )
+
+    assert grouped == alone
+
+
 def test_independent_groups_increase_confidence():
     first = evidence("E1", stance="against", group="publisher-a.example")
     second = evidence("E2", stance="against", group="publisher-b.example")
