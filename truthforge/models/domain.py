@@ -201,6 +201,29 @@ class Verdict(BaseModel):
     revision_summary: str | None = None
 
 
+class ReviewDecision(BaseModel):
+    id: str
+    run_id: str
+    target_type: Literal["claim", "evidence", "source", "citation", "date"]
+    target_id: str
+    decision: Literal[
+        "confirmed",
+        "needs_evidence",
+        "same_origin",
+        "date_uncertain",
+        "request_downgrade",
+    ]
+    note: str = Field(min_length=1)
+    created_at: datetime = Field(default_factory=utc_now)
+
+    @field_validator("id", "run_id", "target_id", "note")
+    @classmethod
+    def review_fields_must_not_be_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("review fields must not be blank")
+        return value
+
+
 class RedTeamIssue(BaseModel):
     id: str
     category: Literal["missing_evidence", "overconfidence", "condition", "conflict", "wording"]
