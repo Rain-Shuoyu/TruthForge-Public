@@ -977,7 +977,7 @@
 <div class="container">
 <p class="eyebrow">开源的多智能体事实核查系统</p>
 <h1>用可追溯证据，<br/>核查互联网传闻</h1>
-<p class="hero-copy">TruthForge 会把一条传闻拆成若干可验证的主张，分别检索证据、检查来源和时间线，再由红队复核结论与引用。整个过程有明确的调用上限，最终报告可以回溯到具体来源和本地快照。</p>
+<p class="hero-copy">TruthForge 会把一条传闻拆成可验证的主张，从登记在 source manifest 中的本地快照开始检索，检查来源与时间线，再由红队复核结论和引用。整个过程有明确调用上限，最终报告可回溯到具体来源、证据与本地快照。</p>
 <div class="hero-actions">
 <a class="button button-primary" href="#workflow">了解工作流程</a>
 <a class="button" href="https://github.com/Rain-Shuoyu/TruthForge-Public" rel="noreferrer" target="_blank">查看 GitHub ↗</a>
@@ -986,9 +986,9 @@
 <div class="tui-bar">
 <div class="tui-tabs">
 <span class="tui-tab-active">TruthForge</span>
-<span>session: battery_overnight</span>
+<span>input: 直接输入传闻</span>
 </div>
-<span class="tui-status">● ready / v0.1.0</span>
+<span class="tui-status">● processing / traceable</span>
 </div>
 <div class="tui-body">
 <div class="tui-main">
@@ -999,7 +999,7 @@
 <span class="terminal-prompt-mark">›</span>
 <span class="terminal-input">核查：网传手机整夜充电一定会爆炸，是真的吗？</span>
 </p>
-<p class="terminal-copy"><strong>正在检索并登记可引用证据。</strong><br/>系统优先使用本地语料；证据不足时，再按配置调用搜索和内容提取。</p>
+<p class="terminal-copy"><strong>正在检索、登记并校验可引用证据。</strong><br/>系统优先使用 manifest 登记的本地快照；证据不足时，再在上限内调用搜索和内容提取。</p>
 <ul aria-label="核查步骤" class="run-log">
 <li>
 <span class="run-stage">claim</span>
@@ -1013,12 +1013,12 @@
 </li>
 <li>
 <span class="run-stage">red_team</span>
-<span class="run-detail">检查遗漏条件和过度绝对的表述</span>
+<span class="run-detail">检查遗漏条件、证据缺口和过度绝对的表述</span>
 <span class="run-state">reviewed</span>
 </li>
 <li>
 <span class="run-stage">verdict</span>
-<span class="run-detail">只用通过校验的引用生成报告</span>
+<span class="run-detail">校验引用、证据登记与快照哈希后生成报告</span>
 <span class="run-state">guarded</span>
 </li>
 </ul>
@@ -1027,16 +1027,16 @@
 <h2 class="side-title">本次运行</h2>
 <ul class="side-list">
 <li>
-<span><strong>profile</strong>full_graph</span>
+<span><strong>profile</strong>full multi-agent</span>
 </li>
 <li>
-<span><strong>search</strong>RAG-first / bounded</span>
+<span><strong>search</strong>manifest RAG-first / bounded</span>
 </li>
 <li>
-<span><strong>citation</strong>snapshot hash required</span>
+<span><strong>citation</strong>registry + snapshot hash required</span>
 </li>
 <li>
-<span><strong>fallback</strong>证据不足时明确标注</span>
+<span><strong>fallback</strong>无效引用降级为缺乏证据</span>
 </li>
 <li>
 <span><strong>verdict</strong><span style="color: var(--amber)">表述具有误导性</span></span>
@@ -1045,8 +1045,8 @@
 </aside>
 </div>
 <div class="tui-footer">
-<span><kbd>tab</kbd> 切换面板   <kbd>ctrl+p</kbd> 查看证据</span>
-<span>4 个 Agent / 11 个快照 / 0 条未引用结论</span>
+<span>Agent 进度 / 证据快照 / 引用校验</span>
+<span>8 个主流程 Agent / 11 个受控快照 / 引用已校验</span>
 </div>
 </article>
 </div>
@@ -1065,7 +1065,7 @@
 </article>
 <article class="feature-row">
 <div class="feature-name">evidence / RAG-first</div>
-<p class="feature-copy">先查受控的本地来源快照；证据不够时，再在调用上限内补充搜索和正文提取。</p>
+<p class="feature-copy">先查 source manifest 登记、哈希可校验的本地来源快照；证据不够时，再在调用上限内补充搜索和正文提取。</p>
 </article>
 <article class="feature-row">
 <div class="feature-name">review</div>
@@ -1107,7 +1107,7 @@
 <li class="workflow-item">
 <span class="workflow-index">04</span>
 <span class="workflow-name">bounded evidence loop</span>
-<p class="workflow-copy">先查本地语料；仍有证据缺口时，再按上限调用缓存搜索或实时搜索，并保存正文快照。</p>
+<p class="workflow-copy">先检索 source manifest 登记的本地快照；仍有证据缺口时，再按上限调用缓存搜索或实时搜索，并保存联网正文快照。</p>
 <span class="workflow-tag">bounded</span>
 </li>
 <li class="workflow-item">
@@ -1125,7 +1125,7 @@
 <li class="workflow-item">
 <span class="workflow-index">07</span>
 <span class="workflow-name">explanation → citation validation</span>
-<p class="workflow-copy">生成解释并逐项检查引用；如果引用不合格，只允许修复一次。</p>
+<p class="workflow-copy">生成解释并逐项检查引用；首次失败只允许修复一次，仍不合格的相关主张会降级为“缺乏证据”。</p>
 <span class="workflow-tag">repair once</span>
 </li>
 <li class="workflow-item">
@@ -1157,10 +1157,10 @@
 </article>
 <article class="guard">
 <h3>CitationGuard</h3>
-<p>最终报告只能引用已经登记、状态有效且快照哈希一致的证据。</p>
+<p>最终报告只能引用已登记、状态有效且快照哈希一致的证据。</p>
 <ul>
-<li>引用校验第一次失败时，系统会尝试修复一次。</li>
-<li>修复后仍然不通过，对应主张会标记为“缺乏证据”。</li>
+<li>引用校验失败时，系统只允许 Explanation Agent 修复一次。</li>
+<li>修复后仍不通过，相关主张会降级为“缺乏证据”，不会保留无效引用。</li>
 <li>只有搜索摘要、没有正文快照的结果，不能单独支撑确定性结论。</li>
 </ul>
 </article>
@@ -1171,8 +1171,8 @@
 <div class="container">
 <p class="section-kicker">运行与复现 / reproduce</p>
 <div class="section-head">
-<h2>不配置 API Key 也能跑完整流程</h2>
-<p class="section-intro">使用 <code>--fake-model</code> 和 <code>--search-mode cache</code>，可以离线运行 Demo、测试和冻结评测，适合快速检查环境或复现实验结果。</p>
+<h2>在线核查与离线复现</h2>
+<p class="section-intro">Streamlit 工作台默认选择联网搜索和已配置的大模型；填写传闻并点击开始后，界面会展示 Agent、工具与路由进度。使用 <code>--fake-model</code> 和 <code>--search-mode cache</code>，可离线运行 Demo、测试和冻结评测。</p>
 </div>
 <div aria-label="离线评测摘要" class="stats">
 <div class="stat">
@@ -1194,17 +1194,25 @@
 </div>
 <div class="install">
 <div aria-label="复现命令" class="install-tabs" role="tablist">
-<button aria-selected="true" class="install-tab" data-tab="demo" role="tab" type="button">demo</button>
+<button aria-selected="true" class="install-tab" data-tab="demo" role="tab" type="button">offline demo</button>
 <button aria-selected="false" class="install-tab" data-tab="setup" role="tab" type="button">setup</button>
 <button aria-selected="false" class="install-tab" data-tab="verify" role="tab" type="button">verify</button>
 </div>
-<pre class="install-panel" data-active="true" data-panel="demo"><code><span class="prompt">$</span> conda run -n truthforge python main.py \
+<pre class="install-panel" data-active="true" data-panel="demo"><code><span class="prompt">$</span> conda run -n truthforge streamlit run app.py
+# 默认 live + 配置的大模型；点击“开始核查”后才请求外部服务
+
+# 离线可复现 Demo
+<span class="prompt">$</span> conda run -n truthforge python main.py \
   --case battery_overnight \
   --search-mode cache \
   --fake-model</code></pre>
 <pre class="install-panel" data-active="false" data-panel="setup"><code><span class="prompt">$</span> conda env create -f environment.yml
 <span class="prompt">$</span> conda run -n truthforge python scripts/init_data.py</code></pre>
-<pre class="install-panel" data-active="false" data-panel="verify"><code><span class="prompt">$</span> conda run -n truthforge python scripts/verify_corpus.py
+<pre class="install-panel" data-active="false" data-panel="verify"><code><span class="prompt">$</span> conda run -n truthforge python scripts/verify_release.py
+# 语料校验、Ruff、完整测试、离线 Demo 与 6×4 冻结评测
+
+# 也可分别执行
+<span class="prompt">$</span> conda run -n truthforge python scripts/verify_corpus.py
 <span class="prompt">$</span> conda run -n truthforge ruff check .
 <span class="prompt">$</span> conda run -n truthforge pytest -q
 <span class="prompt">$</span> conda run -n truthforge python scripts/run_eval.py</code></pre>
