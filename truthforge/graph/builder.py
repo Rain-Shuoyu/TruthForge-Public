@@ -56,7 +56,7 @@ def build_graph(deps: GraphDependencies, *, checkpointer: Any | None = None):
     builder.add_node("explanation", make_explanation_node(deps))
     builder.add_node("citation_guard", make_citation_guard_node(deps))
     builder.add_node("citation_repair", make_citation_repair_node())
-    builder.add_node("citation_downgrade", make_citation_downgrade_node())
+    builder.add_node("citation_downgrade", make_citation_downgrade_node(deps))
     builder.add_node("formatter", make_formatter_node(deps))
     builder.add_edge(START, "initialize")
     builder.add_conditional_edges(
@@ -99,7 +99,8 @@ def build_graph(deps: GraphDependencies, *, checkpointer: Any | None = None):
         lambda state: (
             "evidence"
             if any(
-                issue.recommended_route == "evidence" for issue in state.get("red_team_issues", [])
+                issue.resolution == "pending" and issue.recommended_route == "evidence"
+                for issue in state.get("red_team_issues", [])
             )
             else "verdict"
         ),
@@ -116,7 +117,15 @@ def build_graph(deps: GraphDependencies, *, checkpointer: Any | None = None):
         },
     )
     builder.add_edge("citation_repair", "explanation")
-    builder.add_edge("citation_downgrade", "formatter")
+    builder.add_conditional_edges(
+        "citation_downgrade",
+        route_after_citation_guard,
+        {
+            "formatter": "formatter",
+            "citation_repair": "citation_repair",
+            "citation_downgrade": "citation_downgrade",
+        },
+    )
     builder.add_edge("formatter", "memory_commit")
     builder.add_edge("memory_commit", END)
     return builder.compile(checkpointer=checkpointer)

@@ -138,3 +138,119 @@ def test_unknown_dates_do_not_create_conflicts():
     ]
 
     assert tool.detect_conflicts(tool.extract_events(evidence)) == []
+
+
+def test_unlabelled_years_in_body_do_not_become_publication_dates():
+    event = Evidence(
+        id="E1",
+        claim_id="C1",
+        source_id="S1",
+        quote="研究参考文献发表于 2023-01-01，图片路径包含 /2025/02/01/。",
+        stance="neutral",
+        extraction_method="test",
+    )
+
+    timeline_event = TimelineTool().extract_events([event])[0]
+
+    assert timeline_event.date is None
+    assert timeline_event.precision == "unknown"
+
+
+def test_observations_must_be_selected_resolved_and_bound_to_current_evidence():
+    source = Source(
+        id="S1",
+        title="Source",
+        locator="fixture://source",
+        temporal_observations=[
+            TemporalObservation(
+                id="selected",
+                role="publication",
+                raw_value="2025-02-01",
+                normalized_start="2025-02-01",
+                normalized_end="2025-02-01",
+                precision="day",
+                basis="manifest_declared",
+                source_id="S1",
+                evidence_id="E1",
+            ),
+            TemporalObservation(
+                id="foreign",
+                role="event",
+                raw_value="2023-01-01",
+                normalized_start="2023-01-01",
+                normalized_end="2023-01-01",
+                precision="day",
+                basis="manifest_declared",
+                source_id="S1",
+                evidence_id="E2",
+            ),
+            TemporalObservation(
+                id="unresolved",
+                role="event",
+                raw_value="2023-01-01",
+                normalized_start="2023-01-01",
+                normalized_end="2023-01-01",
+                precision="day",
+                basis="manifest_declared",
+                source_id="S1",
+                evidence_id="E1",
+                status="unresolved",
+            ),
+            TemporalObservation(
+                id="unselected_source_level",
+                role="event",
+                raw_value="2023-01-01",
+                normalized_start="2023-01-01",
+                normalized_end="2023-01-01",
+                precision="day",
+                basis="manifest_declared",
+                source_id="S1",
+            ),
+        ],
+    )
+    evidence = Evidence(
+        id="E1",
+        claim_id="C1",
+        source_id="S1",
+        quote="无明确文本日期",
+        stance="neutral",
+        extraction_method="test",
+        temporal_observation_ids=["selected", "foreign", "unresolved"],
+    )
+
+    events = TimelineTool().extract_events([evidence], sources={"S1": source})
+
+    assert [event.observation_id for event in events] == ["selected"]
+
+
+def test_selected_source_level_observation_is_accepted():
+    source = Source(
+        id="S1",
+        title="Source",
+        locator="fixture://source",
+        temporal_observations=[
+            TemporalObservation(
+                id="source_level",
+                role="publication",
+                raw_value="2025-02-01",
+                normalized_start="2025-02-01",
+                normalized_end="2025-02-01",
+                precision="day",
+                basis="manifest_declared",
+                source_id="S1",
+            )
+        ],
+    )
+    evidence = Evidence(
+        id="E1",
+        claim_id="C1",
+        source_id="S1",
+        quote="无明确文本日期",
+        stance="neutral",
+        extraction_method="test",
+        temporal_observation_ids=["source_level"],
+    )
+
+    events = TimelineTool().extract_events([evidence], sources={"S1": source})
+
+    assert [event.observation_id for event in events] == ["source_level"]

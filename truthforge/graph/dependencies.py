@@ -10,9 +10,11 @@ from truthforge.agents import (
     ClaimAgent,
     ContradictionAgent,
     CredibilityAgent,
+    EvidenceAdmissionAgent,
     EvidenceAgent,
     ExplanationAgent,
     RedTeamAgent,
+    RequirementSupportAgent,
     TimelineAgent,
     VerdictAgent,
 )
@@ -43,6 +45,8 @@ class GraphDependencies:
     baseline_agent: BaselineAgent
     claim_agent: ClaimAgent
     evidence_agent: EvidenceAgent
+    evidence_admission_agent: EvidenceAdmissionAgent
+    requirement_support_agent: RequirementSupportAgent
     credibility_agent: CredibilityAgent
     timeline_agent: TimelineAgent
     contradiction_agent: ContradictionAgent
@@ -73,7 +77,10 @@ def create_dependencies(
     runtime = settings.runtime_dir
     manifest = load_source_manifest(settings.code_root)
     provider = (
-        TavilySearchProvider(settings.tavily_api_key)
+        TavilySearchProvider(
+            settings.tavily_api_key,
+            search_depth=settings.tavily_search_depth,
+        )
         if settings.search_provider == "tavily" and settings.tavily_api_key
         else None
     )
@@ -83,6 +90,8 @@ def create_dependencies(
         baseline_agent=BaselineAgent(context),
         claim_agent=ClaimAgent(context),
         evidence_agent=EvidenceAgent(context),
+        evidence_admission_agent=EvidenceAdmissionAgent(context),
+        requirement_support_agent=RequirementSupportAgent(context),
         credibility_agent=CredibilityAgent(context),
         timeline_agent=TimelineAgent(context),
         contradiction_agent=ContradictionAgent(context),

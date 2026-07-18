@@ -2,17 +2,22 @@
 
 from __future__ import annotations
 
+import re
 import time
 import uuid
 from pathlib import Path
 
 from truthforge.models.domain import Source, ToolItem, ToolResult
 from truthforge.services.source_manifest import SourceManifest, load_source_manifest
-from truthforge.tools.vector import cosine_relevance, embed
+from truthforge.tools.vector import cosine_relevance, embed, topic_match
 
 
 class RagTool:
     collection_name = "knowledge_docs"
+    _comment_heading = re.compile(
+        r"^##\s+[^\n]+\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{2},\s+\d{4}$",
+        re.MULTILINE,
+    )
 
     def __init__(self, persist_directory: Path, code_root: Path) -> None:
         self.persist_directory = persist_directory
@@ -31,6 +36,11 @@ class RagTool:
             name=self.collection_name,
             metadata={"hnsw:space": "cosine"},
         )
+
+    @classmethod
+    def _retrievable_text(cls, text: str) -> str:
+        match = cls._comment_heading.search(text)
+        return text[: match.start()] if match else text
 
     @staticmethod
     def _chunks(text: str, *, size: int = 1800, overlap: int = 400) -> list[str]:
@@ -86,7 +96,7 @@ class RagTool:
             if snapshot.suffix.lower() != ".md":
                 continue
             for index, chunk in enumerate(
-                self._chunks(snapshot.read_text(encoding="utf-8")), start=1
+                self._chunks(self._retrievable_text(snapshot.read_text(encoding="utf-8"))), start=1
             ):
                 chunk_id = f"{entry.source_id}_CHUNK_{index:03d}"
                 ids.append(chunk_id)
@@ -101,6 +111,10 @@ class RagTool:
                         "url": entry.url,
                         "source_type": entry.source_type,
                         "published_at": entry.published_at or "",
+                        "canonical_source_id": entry.canonical_source_id or "",
+                        "is_original": str(
+                            entry.canonical_source_id in {None, entry.source_id}
+                        ).lower(),
                         "snapshot_path": entry.snapshot_path or "",
                         "content_hash": entry.content_hash or "",
                         "fact_ids": ",".join(entry.fact_ids),
@@ -162,6 +176,8 @@ class RagTool:
         ranked_items.sort(
             key=lambda item: (
                 item[1]["source_id"] not in priority_sources,
+                not topic_match(query, item[0]).admitted,
+                -topic_match(query, item[0]).directness,
                 item[2],
             )
         )
@@ -173,6 +189,18 @@ class RagTool:
             source_id = metadata["source_id"]
             if source_id in selected_sources:
                 continue
+            admission = topic_match(
+                query,
+                "\n".join(
+                    (
+                        metadata["title"],
+                        metadata["organization"],
+                        document,
+                    )
+                ),
+            )
+            if not admission.admitted:
+                continue
             selected_sources.add(source_id)
             source = Source(
                 id=source_id,
@@ -181,17 +209,25 @@ class RagTool:
                 source_type=metadata["source_type"],
                 publisher=metadata["organization"],
                 published_at=metadata["published_at"] or None,
-                is_original=True,
+                is_original=metadata["is_original"] == "true",
                 has_original_link=True,
-                independence_group=metadata["source_id"],
+                independence_group=metadata["canonical_source_id"] or metadata["source_id"],
+                canonical_source_id=metadata["canonical_source_id"] or None,
+                content_hash=metadata["content_hash"] or None,
+                snapshot_path=metadata["snapshot_path"] or None,
+                snapshot_status="stored"
+                if metadata["content_hash"] and metadata["snapshot_path"]
+                else "missing",
             )
             items.append(
                 ToolItem(
                     source=source,
                     quote=document,
+                    chunk_id=metadata["chunk_id"],
                     stance=self._infer_stance(query, document),
                     relevance=cosine_relevance(distance),
-                    directness=0.8,
+                    directness=admission.directness,
+                    retrieval_reason=admission.reason,
                 )
             )
         return ToolResult(
@@ -200,5 +236,6 @@ class RagTool:
             status="ok" if items else "empty",
             input_summary=query,
             items=items,
+            error_code=None if items else "no_topical_match",
             duration_ms=round((time.monotonic() - started) * 1000),
         )

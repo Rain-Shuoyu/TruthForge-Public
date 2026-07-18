@@ -74,10 +74,56 @@ def render_with_dependencies(tmp_path, calls):
                 }
             ],
             "evidence_actions": [{"claim_id": "C1", "action": "rag_search"}],
+            "retrieval_outcomes": {
+                "C1": {
+                    "last_attempt": {
+                        "action": "rag_search",
+                        "status": "ok",
+                        "error_code": None,
+                        "forced": False,
+                    }
+                }
+            },
+            "retrieval_candidates": [
+                {
+                    "claim_id": "C1",
+                    "source_id": "S1",
+                    "stage": "rag_chunk",
+                    "title": "官方安全说明",
+                    "locator": "https://example.test/source",
+                    "quote": "来源正文。",
+                    "content_hash": "sha256:candidate",
+                    "retrieval_reason": "直接覆盖充电场景",
+                }
+            ],
+            "evidence_admissions": [
+                {
+                    "claim_id": "C1",
+                    "source_id": "S1",
+                    "content_hash": "sha256:sample",
+                    "stage": "rag_chunk",
+                    "decision": "direct_evidence",
+                    "covered_claim_elements": ["电池充电场景"],
+                    "missing_claim_elements": [],
+                    "reason": "直接覆盖当前主张。",
+                }
+            ],
+            "forced_evidence_outcomes": {},
             "timeline_events": [{"id": "T1", "claim_id": "C1", "role": "publication"}],
             "timeline_conflicts": [],
             "contradictions": [],
-            "red_team_issues": [],
+            "red_team_issues": [
+                {
+                    "id": "RT1",
+                    "claim_id": "C1",
+                    "category": "missing_evidence",
+                    "description": "缺少独立证据。",
+                    "severity": "high",
+                    "recommended_route": "evidence",
+                    "resolution": "blocked",
+                    "resolution_reason": "强制补证未产生可用新证据。",
+                }
+            ],
             "warnings": [],
             "tool_errors": [],
             "full_report": "# TruthForge 考证报告\n\n原始报告内容",
@@ -117,6 +163,8 @@ def test_run_renders_review_workbench_and_preserves_result_in_session(tmp_path):
         "导出",
     ]
     assert at.selectbox(key="inspect_evidence_id").value == "E1"
+    assert any(item.value == "语义证据准入" for item in at.subheader)
+    assert any(item.value == "检索候选审计" for item in at.subheader)
 
 
 def test_review_save_is_separate_from_result_and_exports_are_json(tmp_path):

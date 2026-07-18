@@ -100,7 +100,11 @@ def _render_summary(result: ReviewResult) -> None:
     columns = st.columns(6)
     columns[0].metric("总体结论", verdict.get("label", "—"))
     columns[1].metric("置信度", _score(verdict.get("confidence")))
-    columns[2].metric("引用校验", "通过" if result.get("citation_guard_passed") else "未通过")
+    columns[2].metric(
+        "引用安全",
+        "通过" if result.get("citation_guard_passed") else "未通过",
+        help="通过仅表示最终引用合法且快照可验证，不表示已检索到相关证据。",
+    )
     columns[3].metric("有效证据", len(valid_evidence))
     columns[4].metric("独立来源组", len(groups))
     columns[5].metric("时间冲突", len(result.get("timeline_conflicts", [])))
@@ -134,7 +138,59 @@ def _render_overview(packet: dict[str, Any]) -> None:
         st.error("CitationGuard 报告了以下问题。")
         _render_table(citation["errors"])
     else:
-        st.success("所有最终引用均通过 CitationGuard 校验。")
+        st.success("最终引用通过 CitationGuard 安全校验。")
+        st.caption(citation["meaning"])
+    retrieval = packet["retrieval"]
+    retrieval_rows = [
+        {
+            "主张": claim_id,
+            "最后操作": outcome.get("last_attempt", {}).get("action", "—"),
+            "结果": outcome.get("last_attempt", {}).get("status", "—"),
+            "原因": outcome.get("last_attempt", {}).get("error_code") or "—",
+            "强制补证": outcome.get("last_attempt", {}).get("forced", False),
+        }
+        for claim_id, outcome in retrieval["outcomes"].items()
+        if isinstance(outcome, dict)
+    ]
+    if retrieval_rows:
+        st.subheader("检索质量")
+        _render_table(retrieval_rows)
+    candidates = retrieval["candidates"]
+    if candidates:
+        st.subheader("检索候选审计")
+        _render_table(
+            [
+                {
+                    "主张": item.get("claim_id", "—"),
+                    "阶段": item.get("stage", "—"),
+                    "来源": item.get("title") or item.get("source_id", "—"),
+                    "定位": item.get("locator", "—"),
+                    "预筛选原因": item.get("retrieval_reason") or "—",
+                }
+                for item in candidates
+            ]
+        )
+        st.caption("候选记录只用于复核检索覆盖与准入决定，不能作为最终证据或引用。")
+    admissions = retrieval["semantic_admissions"]
+    if admissions:
+        st.subheader("语义证据准入")
+        _render_table(
+            [
+                {
+                    "主张": item.get("claim_id", "—"),
+                    "来源": item.get("source_id", "—"),
+                    "阶段": item.get("stage", "—"),
+                    "决定": item.get("decision", "—"),
+                    "覆盖": "；".join(item.get("covered_claim_elements", [])) or "—",
+                    "缺失": "；".join(item.get("missing_claim_elements", [])) or "—",
+                    "原因": item.get("reason", "—"),
+                }
+                for item in admissions
+            ]
+        )
+        st.caption(retrieval["meaning"])
+    if retrieval["forced_outcomes"]:
+        st.caption(f"红队强制补证结果：{retrieval['forced_outcomes']}")
     if packet["warnings"] or packet["tool_errors"]:
         st.subheader("运行警告")
         _render_table([{"警告": item} for item in [*packet["warnings"], *packet["tool_errors"]]])
@@ -184,7 +240,14 @@ def _render_claim_analysis(packet: dict[str, Any], claim_id: str) -> None:
         "时间冲突": [item for item in packet["timeline_conflicts"] if item.get("claim_id") == claim_id],
         "逻辑矛盾": [item for item in packet["contradictions"] if item.get("claim_id") == claim_id],
         "红队问题": [
-            item
+            {
+                "类别": item.get("category", "—"),
+                "问题": item.get("description", "—"),
+                "严重性": item.get("severity", "—"),
+                "建议回路": item.get("recommended_route", "—"),
+                "处置": item.get("resolution", "pending"),
+                "处置原因": item.get("resolution_reason") or "—",
+            }
             for item in packet["red_team_issues"]
             if item.get("claim_id") in {None, claim_id}
         ],

@@ -30,10 +30,13 @@ class SearchProviderError(RuntimeError):
 class TavilySearchProvider:
     name = "tavily"
 
-    def __init__(self, api_key: str) -> None:
+    def __init__(self, api_key: str, *, search_depth: str = "advanced") -> None:
         if not api_key:
             raise SearchProviderError("missing_tavily_api_key")
+        if search_depth not in {"basic", "advanced"}:
+            raise ValueError("Tavily search_depth must be 'basic' or 'advanced'")
         self.api_key = api_key
+        self.search_depth = search_depth
 
     def search(self, query: str, *, max_results: int) -> list[SearchResult]:
         try:
@@ -44,7 +47,7 @@ class TavilySearchProvider:
             response = TavilyClient(api_key=self.api_key).search(
                 query=query,
                 max_results=max_results,
-                search_depth="basic",
+                search_depth=self.search_depth,
                 include_raw_content="markdown",
             )
         except Exception as error:

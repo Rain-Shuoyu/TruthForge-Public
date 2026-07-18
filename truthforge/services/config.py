@@ -43,10 +43,12 @@ class Settings:
     search_provider: str
     tavily_api_key: str
     max_search_results: int
+    tavily_search_depth: str
     max_extracts_per_search: int
     text_extract_timeout_seconds: int
     max_search_steps_per_claim: int
     max_web_calls_per_claim: int
+    max_forced_web_calls_per_claim: int
     max_revision_count: int
     max_total_graph_steps: int
     rag_top_k: int
@@ -86,10 +88,12 @@ def load_settings() -> Settings:
         search_provider=str(read("SEARCH_PROVIDER", "tavily")),
         tavily_api_key=os.getenv("TAVILY_API_KEY", ""),
         max_search_results=int(read("MAX_SEARCH_RESULTS", 4)),
+        tavily_search_depth=str(read("TAVILY_SEARCH_DEPTH", "advanced")),
         max_extracts_per_search=int(read("MAX_EXTRACTS_PER_SEARCH", 2)),
         text_extract_timeout_seconds=int(read("TEXT_EXTRACT_TIMEOUT_SECONDS", 12)),
         max_search_steps_per_claim=int(read("MAX_SEARCH_STEPS_PER_CLAIM", 4)),
         max_web_calls_per_claim=int(read("MAX_WEB_CALLS_PER_CLAIM", 1)),
+        max_forced_web_calls_per_claim=int(read("MAX_FORCED_WEB_CALLS_PER_CLAIM", 1)),
         max_revision_count=int(read("MAX_REVISION_COUNT", 2)),
         max_total_graph_steps=int(read("MAX_TOTAL_GRAPH_STEPS", 40)),
         rag_top_k=int(read("RAG_TOP_K", 4)),

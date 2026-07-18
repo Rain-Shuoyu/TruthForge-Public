@@ -22,9 +22,9 @@ class Provider:
 
 def result():
     return SearchResult(
-        title="Example",
+        title="Lithium battery charging safety guidance",
         url="https://example.test/evidence",
-        snippet="Search result snippet",
+        snippet="Guidance on charging a lithium battery with an approved charger.",
         published_at="2026-07-11",
         provider="tavily",
         domain="example.test",
@@ -36,7 +36,7 @@ def test_live_uses_provider_and_returns_structured_result(tmp_path):
     provider = Provider([result()])
     tool = WebSearchTool(tmp_path / "cache.json", provider)
 
-    response = tool.search("test query", mode="live")
+    response = tool.search("lithium battery charging", mode="live")
 
     assert response.status == "ok"
     assert response.cache_hit is False
@@ -46,7 +46,9 @@ def test_live_uses_provider_and_returns_structured_result(tmp_path):
 
 
 def test_live_without_provider_returns_structured_error(tmp_path):
-    response = WebSearchTool(tmp_path / "cache.json", None).search("test query", mode="live")
+    response = WebSearchTool(tmp_path / "cache.json", None).search(
+        "lithium battery charging", mode="live"
+    )
 
     assert response.status == "error"
     assert response.error_code == "missing_tavily_api_key"
@@ -57,14 +59,14 @@ def test_auto_writes_and_reuses_runtime_cache(tmp_path):
     cache_path = tmp_path / "cache.json"
     tool = WebSearchTool(cache_path, provider)
 
-    first = tool.search("test query", mode="auto")
+    first = tool.search("lithium battery charging", mode="auto")
     tool.store_cache(
-        "test query",
+        "lithium battery charging",
         [
             {
-                "title": "Example",
+                "title": "Lithium battery charging safety guidance",
                 "url": "https://example.test/evidence",
-                "snippet": "Extracted evidence",
+                "snippet": "Guidance on charging a lithium battery with an approved charger.",
                 "source_type": "unknown",
                 "publisher": "example.test",
                 "published_at": "2026-07-11",
@@ -73,7 +75,7 @@ def test_auto_writes_and_reuses_runtime_cache(tmp_path):
             }
         ],
     )
-    second = tool.search("test query", mode="auto")
+    second = tool.search("lithium battery charging", mode="auto")
 
     assert first.status == "ok"
     assert second.cache_hit is True
@@ -84,7 +86,7 @@ def test_auto_writes_and_reuses_runtime_cache(tmp_path):
 def test_provider_error_is_structured(tmp_path):
     tool = WebSearchTool(tmp_path / "cache.json", Provider(error=SearchProviderError("tavily_timeout")))
 
-    response = tool.search("test query", mode="live")
+    response = tool.search("lithium battery charging", mode="live")
 
     assert response.status == "error"
     assert response.error_code == "tavily_timeout"
@@ -93,7 +95,7 @@ def test_provider_error_is_structured(tmp_path):
 def test_cache_mode_can_read_explicit_demo_fixture(tmp_path):
     fixture = Path(__file__).parents[2] / "data" / "search_cache" / "demo_searches.json"
     response = WebSearchTool(tmp_path / "cache.json", None, fixture_cache_path=fixture).search(
-        "test query", mode="cache", cache_key="battery_overnight"
+        "锂电池充电风险", mode="cache", cache_key="battery_overnight"
     )
 
     assert response.status == "ok"

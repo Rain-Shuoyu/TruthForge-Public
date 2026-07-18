@@ -18,19 +18,28 @@ class ExplanationAgent(BaseAgent):
         fake_model: bool,
         repair_notes: list[str] | None = None,
     ) -> ExplanationOutput:
+        cited_evidence_ids_by_claim = {
+            claim_result.claim_id: {
+                evidence_id
+                for evidence_id in claim_result.evidence_ids
+                if evidence_id in allowed_evidence_by_claim.get(claim_result.claim_id, [])
+            }
+            for claim_result in verdict.claim_results
+        }
         conclusions: list[KeyConclusion] = []
         for index, claim_result in enumerate(verdict.claim_results, start=1):
             evidence_ids = [
                 evidence_id
                 for evidence_id in claim_result.evidence_ids
-                if evidence_id in allowed_evidence_by_claim.get(claim_result.claim_id, [])
+                if evidence_id in cited_evidence_ids_by_claim[claim_result.claim_id]
             ]
+            insufficient = claim_result.label == "缺乏证据"
             support_status = (
-                "insufficient_evidence"
-                if claim_result.label == "缺乏证据"
-                else "supported"
-                if evidence_ids
+                "partially_supported"
+                if insufficient and evidence_ids
                 else "insufficient_evidence"
+                if insufficient or not evidence_ids
+                else "supported"
             )
             conclusions.append(
                 KeyConclusion(
@@ -51,6 +60,11 @@ class ExplanationAgent(BaseAgent):
             ],
             "short_report": short_report,
         }
+        citeable_evidence = [
+            item
+            for item in evidence_pool
+            if item.id in cited_evidence_ids_by_claim.get(item.claim_id, set())
+        ]
         return self._call(
             ExplanationOutput,
             {
@@ -59,15 +73,14 @@ class ExplanationAgent(BaseAgent):
                     {
                         "id": item.id,
                         "claim_id": item.claim_id,
-                        "quote": item.quote[:320],
-                        "status": item.status,
+                        "quote": item.quote,
                         "fact_ids": item.fact_ids,
                     }
-                    for item in evidence_pool
+                    for item in citeable_evidence
                 ],
                 "allowed_evidence_by_claim": allowed_evidence_by_claim,
                 "repair_notes": repair_notes or [],
                 "fixture": fixture if fake_model else None,
             },
-            input_refs=[item.id for item in evidence_pool],
+            input_refs=[item.id for item in citeable_evidence],
         )

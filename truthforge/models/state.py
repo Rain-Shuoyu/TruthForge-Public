@@ -12,10 +12,12 @@ from truthforge.models.domain import (
     CredibilityAssessment,
     Evidence,
     EvidenceAction,
+    EvidenceAdmission,
     HypothesisScore,
     KeyConclusion,
     MemoryHit,
     RedTeamIssue,
+    RetrievalCandidate,
     TimelineConflict,
     TimelineEvent,
     Verdict,
@@ -27,6 +29,7 @@ class RunOptions(TypedDict, total=False):
     search_mode: str
     max_search_steps_per_claim: int
     max_web_calls_per_claim: int
+    max_forced_web_calls_per_claim: int
     max_revision_count: int
     max_total_graph_steps: int
     rag_top_k: int
@@ -51,10 +54,17 @@ class TruthForgeState(TypedDict, total=False):
     evidence_finished_claim_ids: list[str]
     evidence_actions: list[EvidenceAction]
     forced_evidence_claim_ids: list[str]
+    forced_web_calls: dict[str, int]
+    forced_evidence_outcomes: dict[str, str]
+    retrieval_outcomes: dict[str, dict[str, object]]
+    retrieval_candidates: list[RetrievalCandidate]
+    evidence_admissions: list[EvidenceAdmission]
     sources: dict[str, object]
     evidence_pool: list[Evidence]
     key_conclusions: list[KeyConclusion]
     citation_errors: list[CitationIssue]
+    citation_issue_history: list[CitationIssue]
+    citation_downgraded_claim_ids: list[str]
     allowed_evidence_by_claim: dict[str, list[str]]
     citation_repair_count: int
     citation_guard_passed: bool

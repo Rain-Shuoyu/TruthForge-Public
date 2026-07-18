@@ -132,7 +132,9 @@ class TimelineTool:
         return [
             observation
             for observation in source.temporal_observations
-            if not selected_ids or observation.id in selected_ids
+            if observation.status != "unresolved"
+            and (observation.evidence_id in {None, evidence.id})
+            and observation.id in selected_ids
         ]
 
     @staticmethod
@@ -167,12 +169,7 @@ class TimelineTool:
                 raw_value = self._date_parts_to_raw(match.group(2), match.group(3), match.group(4))
                 role = "repost" if "转发" in prefix else "event" if "发生" in prefix else "publication"
             else:
-                match = _DATE_PATTERN.search(evidence.quote)
-                raw_value = (
-                    self._date_parts_to_raw(match.group(1), match.group(2), match.group(3))
-                    if match
-                    else None
-                )
+                raw_value = None
         start, end, precision = self._parse_interval(raw_value)
         return TimelineEvent(
             id=f"event_{evidence.id}",

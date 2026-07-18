@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
 from datetime import UTC, datetime
 from datetime import date as CalendarDate
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 VerdictLabel = Literal[
     "真实",
@@ -25,6 +26,12 @@ def utc_now() -> datetime:
     return datetime.now(UTC)
 
 
+class ClaimRequirement(BaseModel):
+    id: str = ""
+    text: str = Field(min_length=1)
+    kind: Literal["required_evidence", "condition"]
+
+
 class Claim(BaseModel):
     id: str
     text: str = Field(min_length=3)
@@ -32,10 +39,61 @@ class Claim(BaseModel):
     priority: Priority = "medium"
     required_evidence: list[str] = Field(default_factory=list)
     conditions: list[str] = Field(default_factory=list)
+    requirements: list[ClaimRequirement] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def normalize_requirements(self) -> Claim:
+        if self.requirements:
+            requirements: list[ClaimRequirement] = []
+            counters = {"required_evidence": 0, "condition": 0}
+            for requirement in self.requirements:
+                normalized = requirement.text.strip()
+                if not normalized:
+                    raise ValueError("claim requirements must not be blank")
+                counters[requirement.kind] += 1
+                requirements.append(
+                    requirement.model_copy(
+                        update={
+                            "id": f"{self.id}:{requirement.kind}:{counters[requirement.kind]}",
+                            "text": normalized,
+                        }
+                    )
+                )
+            self.requirements = requirements
+            self.required_evidence = [
+                item.text for item in requirements if item.kind == "required_evidence"
+            ]
+            self.conditions = [item.text for item in requirements if item.kind == "condition"]
+            return self
+        requirements: list[ClaimRequirement] = []
+        for kind, values in (
+            ("required_evidence", self.required_evidence),
+            ("condition", self.conditions),
+        ):
+            for index, text in enumerate(values, start=1):
+                normalized = text.strip()
+                if not normalized:
+                    raise ValueError("claim requirements must not be blank")
+                requirements.append(
+                    ClaimRequirement(
+                        id=f"{self.id}:{kind}:{index}",
+                        text=normalized,
+                        kind=kind,
+                    )
+                )
+        self.requirements = requirements
+        return self
 
 
 class ClaimSet(BaseModel):
     claims: list[Claim] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def claim_ids_must_be_unique(self) -> ClaimSet:
+        claim_ids = [claim.id for claim in self.claims]
+        if len(claim_ids) != len(set(claim_ids)):
+            raise ValueError("claim IDs must be unique")
+        return self
 
 
 class TemporalObservation(BaseModel):
@@ -99,6 +157,55 @@ class Source(BaseModel):
     fact_ids: list[str] = Field(default_factory=list)
 
 
+class RequirementSupport(BaseModel):
+    requirement_id: str = Field(min_length=1)
+    anchor: str = Field(min_length=3, max_length=600)
+    rationale: str = Field(min_length=3)
+
+
+class RequirementSupportVerification(BaseModel):
+    claim_id: str
+    source_id: str
+    content_hash: str
+    requirement_id: str
+    anchor: str = Field(min_length=3, max_length=600)
+    supported: bool
+    reason: str = Field(min_length=3)
+
+
+class EvidenceAdmission(BaseModel):
+    claim_id: str
+    source_id: str
+    content_hash: str
+    stage: Literal["rag_chunk", "web_candidate", "web_body"]
+    decision: Literal["direct_evidence", "background_only", "irrelevant"]
+    stance: Stance = "neutral"
+    relevance: float = Field(ge=0.0, le=1.0)
+    directness: float = Field(ge=0.0, le=1.0)
+    covered_claim_elements: list[str] = Field(default_factory=list)
+    missing_claim_elements: list[str] = Field(default_factory=list)
+    requirement_supports: list[RequirementSupport] = Field(default_factory=list)
+    covered_requirement_ids: list[str] = Field(default_factory=list)
+    reason: str = Field(min_length=3)
+
+    @property
+    def is_registrable(self) -> bool:
+        return self.decision == "direct_evidence"
+
+
+class RetrievalCandidate(BaseModel):
+    claim_id: str
+    source_id: str
+    stage: Literal["rag_chunk", "web_candidate"]
+    title: str
+    locator: str
+    publisher: str | None = None
+    quote: str = Field(min_length=1)
+    content_hash: str
+    raw_content_hash: str | None = None
+    retrieval_reason: str | None = None
+
+
 class Evidence(BaseModel):
     id: str
     claim_id: str
@@ -116,6 +223,7 @@ class Evidence(BaseModel):
     fact_ids: list[str] = Field(default_factory=list)
     independence_group: str | None = None
     temporal_observation_ids: list[str] = Field(default_factory=list)
+    semantic_admission: EvidenceAdmission | None = None
 
 
 class CredibilityAssessment(BaseModel):
@@ -231,6 +339,9 @@ class RedTeamIssue(BaseModel):
     severity: Literal["high", "medium", "low"]
     claim_id: str | None = None
     recommended_route: Literal["evidence", "verdict", "none"] = "none"
+    baseline_confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    resolution: Literal["pending", "addressed", "unresolved", "blocked"] = "pending"
+    resolution_reason: str | None = None
 
 
 class MemoryHit(BaseModel):
@@ -245,9 +356,16 @@ class ToolItem(BaseModel):
     source: Source
     quote: str
     raw_content: str | None = None
+    chunk_id: str | None = None
     stance: Stance
     relevance: float = Field(ge=0.0, le=1.0, default=0.5)
     directness: float = Field(ge=0.0, le=1.0, default=0.5)
+    retrieval_reason: str | None = None
+    semantic_admission: EvidenceAdmission | None = None
+
+    @property
+    def content_hash(self) -> str:
+        return f"sha256:{hashlib.sha256(self.quote.encode('utf-8')).hexdigest()}"
 
 
 class ToolResult(BaseModel):
@@ -271,11 +389,17 @@ class EvidenceAction(BaseModel):
     memory_ids: list[str] = Field(default_factory=list)
 
 
+class EvidenceExcerpt(BaseModel):
+    evidence_id: str = Field(min_length=1)
+    text: str = Field(min_length=3, max_length=240)
+
+
 class KeyConclusion(BaseModel):
     conclusion_id: str
     claim_id: str
     text: str = Field(min_length=3)
     evidence_ids: list[str] = Field(default_factory=list)
+    evidence_excerpts: list[EvidenceExcerpt] = Field(default_factory=list)
     support_status: Literal["supported", "partially_supported", "insufficient_evidence"]
 
 

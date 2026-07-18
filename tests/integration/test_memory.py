@@ -55,7 +55,7 @@ def test_verified_memory_changes_evidence_plan_and_no_memory_cannot_read_it():
         action["memory_strategy_applied"] and "tech_001" in action["memory_ids"]
         for action in with_memory_actions
     )
-    assert any("查询电池安全资料" in action["query"] for action in with_memory_actions)
+    assert all(action["query"].startswith(query.rstrip("？?。.")) for action in with_memory_actions)
     assert all(not action["memory_strategy_applied"] for action in without_memory_actions)
     assert all(not action["memory_ids"] for action in without_memory_actions)
     assert with_memory["final_verdict"]["label"] == without_memory["final_verdict"]["label"]

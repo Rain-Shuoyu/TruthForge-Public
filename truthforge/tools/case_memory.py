@@ -122,11 +122,14 @@ class CaseMemoryTool:
 
     def search(self, query: str, *, limit: int = 3) -> list[MemoryHit]:
         collection = self._collection()
-        if collection.count() == 0:
+        verified = collection.get(where={"quality_status": "verified"}, include=[])
+        verified_count = len(verified.get("ids", []))
+        if verified_count == 0:
             return []
         results = collection.query(
             query_embeddings=[embed(query)],
-            n_results=min(limit, collection.count()),
+            n_results=min(limit, verified_count),
+            where={"quality_status": "verified"},
             include=["distances"],
         )
         ids = results.get("ids", [[]])[0]

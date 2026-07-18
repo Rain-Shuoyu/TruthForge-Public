@@ -22,6 +22,7 @@ def run(
     fake_model: bool,
     profile: str = "full",
     evaluation_mode: bool = False,
+    initial_state: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     return run_verification(
         query,
@@ -30,6 +31,7 @@ def run(
         fake_model=fake_model,
         profile=profile,
         evaluation_mode=evaluation_mode,
+        initial_state=initial_state,
     )
 
 

@@ -49,6 +49,21 @@ def test_evidence_route_waits_until_every_claim_is_finished():
     assert route_after_evidence(state) == "credibility"
 
 
+def test_evidence_route_consumes_forced_claims_after_initial_pass():
+    state = _state(
+        claims=[
+            Claim(id="C1", text="第一条主张", claim_type="事实判断"),
+            Claim(id="C2", text="第二条主张", claim_type="事实判断"),
+        ],
+        evidence_finished_claim_ids=["C1", "C2"],
+        forced_evidence_claim_ids=["C2", "unknown"],
+    )
+
+    assert route_after_evidence(state) == "evidence"
+    state["forced_evidence_claim_ids"] = []
+    assert route_after_evidence(state) == "credibility"
+
+
 def test_verdict_route_respects_reflection_profile():
     assert route_after_verdict(_state()) == "red_team"
     assert route_after_verdict(_state(run_options={**_state()["run_options"], "enable_reflection": False})) == "explanation"
@@ -71,7 +86,7 @@ def test_red_team_route_prioritizes_evidence_then_verdict_and_stops_at_cap():
     assert route_after_red_team(_state(red_team_issues=[verdict_issue])) == "verdict"
     assert route_after_red_team(
         _state(red_team_issues=[evidence_issue.model_copy(update={"recommended_route": "none"})])
-    ) == "verdict"
+    ) == "explanation"
     assert route_after_red_team(_state(red_team_issues=[evidence_issue], revision_count=2)) == "explanation"
 
 

@@ -12,6 +12,26 @@ from truthforge.memory import create_checkpointer, initialize_data
 from truthforge.services.config import Settings, load_demo_cases, load_settings
 from truthforge.services.run_profiles import get_profile
 
+_INITIAL_STATE_CONTROL_KEYS = {
+    "evidence_finished_claim_ids",
+    "forced_evidence_claim_ids",
+    "forced_web_calls",
+    "web_calls",
+}
+
+
+def _initial_controls(
+    initial_state: dict[str, Any] | None, *, evaluation_mode: bool
+) -> dict[str, Any]:
+    if not initial_state:
+        return {}
+    if not evaluation_mode:
+        raise ValueError("initial_state is only available in evaluation mode")
+    unknown = set(initial_state) - _INITIAL_STATE_CONTROL_KEYS
+    if unknown:
+        raise ValueError(f"initial_state contains unsupported keys: {', '.join(sorted(unknown))}")
+    return {key: initial_state[key] for key in _INITIAL_STATE_CONTROL_KEYS & initial_state.keys()}
+
 
 def build_run_options(settings: Settings, args) -> dict[str, Any]:
     cases = load_demo_cases()
@@ -22,6 +42,7 @@ def build_run_options(settings: Settings, args) -> dict[str, Any]:
         "search_mode": args.search_mode or settings.search_mode,
         "max_search_steps_per_claim": settings.max_search_steps_per_claim,
         "max_web_calls_per_claim": settings.max_web_calls_per_claim,
+        "max_forced_web_calls_per_claim": settings.max_forced_web_calls_per_claim,
         "max_revision_count": settings.max_revision_count,
         "max_total_graph_steps": settings.max_total_graph_steps,
         "rag_top_k": settings.rag_top_k,
@@ -66,6 +87,7 @@ def run_verification(
     fake_model: bool,
     profile: str = "full",
     evaluation_mode: bool = False,
+    initial_state: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     settings = load_settings()
     initialize_data(settings)
@@ -84,13 +106,15 @@ def run_verification(
     dependencies = create_dependencies(settings, run_id=run_id, thread_id=thread_id, fake_model=fake_model)
     checkpointer = create_checkpointer(settings.runtime_dir / "checkpoints.sqlite3")
     graph = build_graph(dependencies, checkpointer=checkpointer)
+    invocation_state = {
+        **_initial_controls(initial_state, evaluation_mode=evaluation_mode),
+        "run_id": run_id,
+        "thread_id": thread_id,
+        "user_query": query,
+        "run_options": options,
+    }
     state = graph.invoke(
-        {
-            "run_id": run_id,
-            "thread_id": thread_id,
-            "user_query": query,
-            "run_options": options,
-        },
+        invocation_state,
         {
             "configurable": {"thread_id": thread_id},
             "recursion_limit": options["max_total_graph_steps"],

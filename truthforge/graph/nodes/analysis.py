@@ -6,8 +6,12 @@ from typing import Any
 
 from truthforge.graph.dependencies import GraphDependencies
 from truthforge.graph.nodes.fallbacks import fallback_verdict
-from truthforge.models.domain import Source
+from truthforge.models.domain import AgentReview, Source
 from truthforge.models.state import TruthForgeState
+
+
+def _upsert_review(reviews: list[AgentReview], review: AgentReview) -> list[AgentReview]:
+    return [item for item in reviews if item.agent_id != review.agent_id] + [review]
 
 
 def make_credibility_node(deps: GraphDependencies):
@@ -40,7 +44,7 @@ def make_credibility_node(deps: GraphDependencies):
         )
         return {
             "credibility_assessments": assessments,
-            "agent_reviews": [*state.get("agent_reviews", []), review],
+            "agent_reviews": _upsert_review(state.get("agent_reviews", []), review),
         }
 
     return credibility_node
@@ -74,7 +78,7 @@ def make_timeline_node(deps: GraphDependencies):
         return {
             "timeline_events": events,
             "timeline_conflicts": conflicts,
-            "agent_reviews": [*state.get("agent_reviews", []), review],
+            "agent_reviews": _upsert_review(state.get("agent_reviews", []), review),
         }
 
     return timeline_node
@@ -103,7 +107,7 @@ def make_contradiction_node(deps: GraphDependencies):
             }
         return {
             "contradictions": results,
-            "agent_reviews": [*state.get("agent_reviews", []), review],
+            "agent_reviews": _upsert_review(state.get("agent_reviews", []), review),
         }
 
     return contradiction_node
@@ -120,6 +124,9 @@ def make_verdict_node(deps: GraphDependencies):
                 state.get("timeline_conflicts", []),
                 state.get("agent_reviews", []),
                 state.get("red_team_issues", []),
+                state.get("sources", {}),
+                state.get("forced_evidence_outcomes", {}),
+                citation_guard=deps.citation_guard,
                 fake_model=state["run_options"]["fake_model"],
                 is_revision="initial_verdict" in state,
             )

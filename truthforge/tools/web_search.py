@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 
 from truthforge.models.domain import Source, ToolItem, ToolResult
 from truthforge.tools.search_provider import SearchProvider, SearchProviderError, SearchResult
-from truthforge.tools.vector import tokenize
+from truthforge.tools.vector import tokenize, topic_match
 
 
 class WebSearchTool:
@@ -58,8 +58,15 @@ class WebSearchTool:
         return []
 
     def store_cache(self, query: str, entries: list[dict[str, str]]) -> None:
+        admitted_entries = [
+            entry
+            for entry in entries
+            if topic_match(query, f"{entry['title']}\n{entry['snippet']}").admitted
+        ]
+        if not admitted_entries:
+            return
         cache = self._cache()
-        cache[self.cache_key(query)] = entries
+        cache[self.cache_key(query)] = admitted_entries
         self.cache_path.parent.mkdir(parents=True, exist_ok=True)
         self.cache_path.write_text(json.dumps(cache, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -133,35 +140,40 @@ class WebSearchTool:
         cache_hit: bool,
         started: float,
     ) -> ToolResult:
-        items = [
-            ToolItem(
-                source=Source(
-                    id=f"web_{uuid.uuid5(uuid.NAMESPACE_URL, entry['url']).hex[:12]}",
-                    title=entry["title"],
-                    locator=entry["url"],
-                    source_type=entry.get("source_type", "unknown"),
-                    publisher=entry.get("publisher") or None,
-                    published_at=entry.get("published_at") or None,
-                    has_original_link=True,
-                    independence_group=urlparse(entry["url"]).netloc or entry["url"],
-                    provider=entry.get("provider") or None,
-                    content_hash=entry.get("content_hash") or None,
-                    snapshot_path=entry.get("snapshot_path") or None,
-                    access_status="available"
-                    if entry.get("content_hash") and entry.get("snapshot_path")
-                    else "not_checked",
-                    snapshot_status="stored"
-                    if entry.get("content_hash") and entry.get("snapshot_path")
-                    else "missing",
-                ),
-                quote=entry["snippet"],
-                raw_content=entry.get("raw_content") or None,
-                stance=entry.get("stance", "neutral"),
-                relevance=0.65,
-                directness=0.65 if entry.get("raw_content") else 0.45,
+        items: list[ToolItem] = []
+        for entry in entries:
+            admission = topic_match(query, f"{entry['title']}\n{entry['snippet']}")
+            if not admission.admitted:
+                continue
+            items.append(
+                ToolItem(
+                    source=Source(
+                        id=f"web_{uuid.uuid5(uuid.NAMESPACE_URL, entry['url']).hex[:12]}",
+                        title=entry["title"],
+                        locator=entry["url"],
+                        source_type=entry.get("source_type", "unknown"),
+                        publisher=entry.get("publisher") or None,
+                        published_at=entry.get("published_at") or None,
+                        has_original_link=True,
+                        independence_group=urlparse(entry["url"]).netloc or entry["url"],
+                        provider=entry.get("provider") or None,
+                        content_hash=entry.get("content_hash") or None,
+                        snapshot_path=entry.get("snapshot_path") or None,
+                        access_status="available"
+                        if entry.get("content_hash") and entry.get("snapshot_path")
+                        else "not_checked",
+                        snapshot_status="stored"
+                        if entry.get("content_hash") and entry.get("snapshot_path")
+                        else "missing",
+                    ),
+                    quote=entry["snippet"],
+                    raw_content=entry.get("raw_content") or None,
+                    stance=entry.get("stance", "neutral"),
+                    relevance=admission.directness,
+                    directness=admission.directness,
+                    retrieval_reason=admission.reason,
+                )
             )
-            for entry in entries
-        ]
         return ToolResult(
             tool_call_id=tool_call_id,
             tool_name="web_search",
@@ -169,5 +181,6 @@ class WebSearchTool:
             input_summary=query,
             items=items,
             cache_hit=cache_hit,
+            error_code=None if items else "no_topical_match",
             duration_ms=round((time.monotonic() - started) * 1000),
         )

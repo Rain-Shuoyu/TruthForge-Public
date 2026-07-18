@@ -28,6 +28,38 @@ def result():
         "key_conclusions": [{"conclusion_id": "K1", "claim_id": "C1", "text": "结论"}],
         "citation_guard_passed": True,
         "citation_errors": [],
+        "retrieval_outcomes": {
+            "C1": {
+                "last_attempt": {
+                    "action": "web_search",
+                    "status": "empty",
+                    "error_code": "no_topical_match",
+                    "forced": True,
+                }
+            }
+        },
+        "forced_evidence_outcomes": {"C1": "no_topical_match"},
+        "retrieval_candidates": [
+            {
+                "claim_id": "C1",
+                "source_id": "S1",
+                "stage": "web_candidate",
+                "title": "受控来源",
+                "locator": "https://example.test/source",
+                "quote": "候选摘要",
+                "content_hash": "sha256:candidate",
+            }
+        ],
+        "evidence_admissions": [
+            {
+                "claim_id": "C1",
+                "source_id": "S1",
+                "content_hash": "sha256:sample",
+                "stage": "rag_chunk",
+                "decision": "direct_evidence",
+                "reason": "直接覆盖当前主张。",
+            }
+        ],
         "allowed_evidence_by_claim": {"C1": ["E1"]},
         "evidence_pool": [
             {
@@ -81,6 +113,12 @@ def test_packet_joins_evidence_source_and_redacts_event_secrets():
     assert row["source"]["relationships"] == [{"relation": "original"}]
     assert row["source"]["temporal_observations"] == [{"id": "T1", "role": "publication"}]
     assert row["citation_allowed"] is True
+    assert packet["citation"]["meaning"] == "通过仅表示最终引用合法且快照可验证，不表示已检索到相关证据。"
+    assert packet["retrieval"]["outcomes"]["C1"]["last_attempt"]["error_code"] == "no_topical_match"
+    assert packet["retrieval"]["forced_outcomes"] == {"C1": "no_topical_match"}
+    assert packet["retrieval"]["semantic_admissions"][0]["decision"] == "direct_evidence"
+    assert packet["retrieval"]["candidates"] == result()["retrieval_candidates"]
+    assert "候选记录仅供审计" in packet["retrieval"]["meaning"]
     assert packet["events"][0]["token"] == "[REDACTED]"
 
 

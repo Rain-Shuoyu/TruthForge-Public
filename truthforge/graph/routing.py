@@ -25,7 +25,8 @@ def route_after_claim(state: TruthForgeState) -> ClaimDestination:
 def route_after_evidence(state: TruthForgeState) -> EvidenceDestination:
     claim_ids = {claim.id for claim in state.get("claims", [])}
     finished = set(state.get("evidence_finished_claim_ids", []))
-    return "credibility" if claim_ids.issubset(finished) else "evidence"
+    forced = set(state.get("forced_evidence_claim_ids", [])) & claim_ids
+    return "credibility" if claim_ids.issubset(finished) and not forced else "evidence"
 
 
 def route_after_verdict(state: TruthForgeState) -> VerdictDestination:
@@ -33,10 +34,14 @@ def route_after_verdict(state: TruthForgeState) -> VerdictDestination:
 
 
 def route_after_red_team(state: TruthForgeState) -> RedTeamDestination:
-    revision_count = state.get("revision_count", 0)
-    maximum = state["run_options"]["max_revision_count"]
-    issues = state.get("red_team_issues", [])
-    if revision_count >= maximum or not issues:
+    if state.get("revision_count", 0) >= 1:
+        return "explanation"
+    issues = [
+        issue
+        for issue in state.get("red_team_issues", [])
+        if issue.resolution == "pending" and issue.recommended_route != "none"
+    ]
+    if not issues:
         return "explanation"
     if any(issue.recommended_route == "evidence" for issue in issues):
         return "evidence"

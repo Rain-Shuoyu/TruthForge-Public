@@ -32,6 +32,34 @@ def test_neutral_evidence_does_not_raise_claim_confidence():
     assert calculate_claim_confidence("C1", [item], [assessment(item.id)]) == 0.15
 
 
+def test_neutral_fallback_stance_allows_cited_decisive_verdict_confidence():
+    item = evidence("E1", stance="neutral", group="G1")
+
+    assert (
+        calculate_claim_confidence(
+            "C1", [item], [assessment(item.id)], neutral_fallback_stance="against"
+        )
+        > 0.15
+    )
+
+
+def test_neutral_fallback_does_not_override_explicit_evidence_stance():
+    against = evidence("E1", stance="against", group="G1")
+    neutral = evidence("E2", stance="neutral", group="G2")
+
+    baseline = calculate_claim_confidence(
+        "C1", [against, neutral], [assessment("E1"), assessment("E2")]
+    )
+    fallback = calculate_claim_confidence(
+        "C1",
+        [against, neutral],
+        [assessment("E1"), assessment("E2")],
+        neutral_fallback_stance="support",
+    )
+
+    assert fallback == baseline
+
+
 def test_decisive_evidence_contributes_confidence():
     item = evidence("E1", stance="against", group="G1")
 
