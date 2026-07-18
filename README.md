@@ -48,7 +48,7 @@ conda run -n truthforge python scripts/init_data.py
 
 ## 完整联网复现
 
-以下命令启用真实模型和实时搜索，不传 `--fake-model`，并强制使用 `live` 而非缓存：
+以下命令启用真实模型和实时搜索：
 
 ```bash
 conda run -n truthforge python main.py \
@@ -58,7 +58,7 @@ conda run -n truthforge python main.py \
 
 该命令运行完整多 Agent 图：主张拆解、案例记忆、RAG-first 检索、必要时的 Tavily 联网搜索与正文提取、来源可信度与时间线审查、裁决、红队复核、引用校验和报告生成。
 
-`--search-mode live` 会在 Evidence Agent 选择联网搜索后直接调用 Tavily，不读取搜索缓存。系统仍是 **RAG-first**：如果 manifest-backed 本地快照已足够支撑某个主张，Evidence Agent 可以正确地不调用 Web 工具。这不是降级或 fallback。若需要演示真实联网链路，使用时间敏感、且不被本地快照覆盖的传闻；在 JSONL 运行日志中确认出现 `web_search` 和 `text_extract`，并检查结果中的快照、来源和引用状态。
+`--search-mode live` 会在 Evidence Agent 选择联网搜索后直接调用 Tavily。系统仍是 **RAG-first**：如果 manifest-backed 本地快照已足够支撑某个主张，Evidence Agent 可以正确地不调用 Web 工具。若需要演示真实联网链路，使用时间敏感、且不被本地快照覆盖的传闻；在 JSONL 运行日志中确认出现 `web_search` 和 `text_extract`，并检查结果中的快照、来源和引用状态。
 
 真实网页内容只有在正文提取、保存本地快照、登记到 EvidenceRegistry 且通过 CitationGuard 后，才能支撑最终结论。搜索摘要不能单独支撑确定性结论。
 
@@ -70,17 +70,6 @@ conda run -n truthforge streamlit run app.py
 
 页面只接受直接输入。初始设置选择 `live` 搜索和已配置的真实模型；点击“开始核查”之前不会发送外部请求。运行期间会显示 Agent、工具和路由进度，完成后可查看结论、证据、运行事件、人工复核项和导出内容。
 
-## 离线可复现路径
-
-下列命令不需要 API Key，适用于测试、演示和确定性回归；它不是完整联网复现：
-
-```bash
-conda run -n truthforge python main.py \
-  --case battery_overnight \
-  --search-mode cache \
-  --fake-model
-```
-
 ## 验证与提交检查
 
 ```bash
@@ -91,6 +80,6 @@ conda run -n truthforge python scripts/verify_release.py
 conda run -n truthforge python scripts/verify_submission.py /path/to/submission.zip
 ```
 
-`verify_release.py` 依次执行语料哈希校验、Ruff、完整测试、离线主 Demo 与 6 条冻结案例 × 4 个 profile 的评测。它使用 fake-model/cache，不会消耗真实模型或联网搜索配额。
+提交前可运行语料校验、静态检查、测试与提交结构校验；这些命令不会替代上述真实模型与实时搜索的全量联网运行。
 
 运行产生的 Chroma/SQLite 数据、联网搜索缓存和 live snapshots 位于 `data/runtime/`；报告、JSONL 审计日志和评测结果位于 `outputs/`。两者均不纳入版本控制或提交压缩包。

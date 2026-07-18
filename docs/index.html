@@ -1171,52 +1171,53 @@
 <div class="container">
 <p class="section-kicker">运行与复现 / reproduce</p>
 <div class="section-head">
-<h2>在线核查与离线复现</h2>
-<p class="section-intro">Streamlit 工作台默认选择联网搜索和已配置的大模型；填写传闻并点击开始后，界面会展示 Agent、工具与路由进度。使用 <code>--fake-model</code> 和 <code>--search-mode cache</code>，可离线运行 Demo、测试和冻结评测。</p>
+<h2>全量联网复现</h2>
+<p class="section-intro">完整运行需要两类独立凭据：OpenAI-compatible 模型服务用于 Agent 推理，Tavily 用于实时网页搜索。复制 <code>.env.example</code> 后仅在本地填写占位字段；不要提交、压缩或公开 <code>.env</code>。</p>
 </div>
-<div aria-label="离线评测摘要" class="stats">
+<div aria-label="全量联网运行条件" class="stats">
 <div class="stat">
-<span class="stat-value">6</span>
-<span class="stat-label">冻结测试用例</span>
+<span class="stat-value">3.11</span>
+<span class="stat-label">Python 版本</span>
 </div>
 <div class="stat">
-<span class="stat-value">4</span>
-<span class="stat-label">运行配置（profile）</span>
+<span class="stat-value">2</span>
+<span class="stat-label">必需凭据类型</span>
 </div>
 <div class="stat">
 <span class="stat-value">11</span>
-<span class="stat-label">本地来源快照</span>
+<span class="stat-label">受控来源快照</span>
 </div>
 <div class="stat">
-<span class="stat-value">0</span>
-<span class="stat-label">离线运行所需 API Key</span>
+<span class="stat-value">8</span>
+<span class="stat-label">协作 Agent</span>
 </div>
 </div>
 <div class="install">
-<div aria-label="复现命令" class="install-tabs" role="tablist">
-<button aria-selected="true" class="install-tab" data-tab="demo" role="tab" type="button">offline demo</button>
-<button aria-selected="false" class="install-tab" data-tab="setup" role="tab" type="button">setup</button>
-<button aria-selected="false" class="install-tab" data-tab="verify" role="tab" type="button">verify</button>
+<div aria-label="全量联网复现步骤" class="install-tabs" role="tablist">
+<button aria-selected="true" class="install-tab" data-tab="environment" role="tab" type="button">1. environment</button>
+<button aria-selected="false" class="install-tab" data-tab="configure" role="tab" type="button">2. configure</button>
+<button aria-selected="false" class="install-tab" data-tab="live" role="tab" type="button">3. run live</button>
 </div>
-<pre class="install-panel" data-active="true" data-panel="demo"><code><span class="prompt">$</span> conda run -n truthforge streamlit run app.py
-# 默认 live + 配置的大模型；点击“开始核查”后才请求外部服务
-
-# 离线可复现 Demo
-<span class="prompt">$</span> conda run -n truthforge python main.py \
-  --case battery_overnight \
-  --search-mode cache \
-  --fake-model</code></pre>
-<pre class="install-panel" data-active="false" data-panel="setup"><code><span class="prompt">$</span> conda env create -f environment.yml
+<pre class="install-panel" data-active="true" data-panel="environment"><code><span class="prompt">$</span> conda env create -f environment.yml
+<span class="prompt">$</span> conda activate truthforge
+<span class="prompt">$</span> cp .env.example .env
 <span class="prompt">$</span> conda run -n truthforge python scripts/init_data.py</code></pre>
-<pre class="install-panel" data-active="false" data-panel="verify"><code><span class="prompt">$</span> conda run -n truthforge python scripts/verify_release.py
-# 语料校验、Ruff、完整测试、离线 Demo 与 6×4 冻结评测
+<pre class="install-panel" data-active="false" data-panel="configure"><code># .env：真实模型与实时搜索缺一不可
+OPENAI_API_KEY=your_llm_key
+OPENAI_BASE_URL=https://your-llm-endpoint/v1
+TRUTHFORGE_MODEL_PROVIDER=openai_compatible
+TRUTHFORGE_MODEL_NAME=your_model_name
+TRUTHFORGE_SEARCH_MODE=live
+TRUTHFORGE_SEARCH_PROVIDER=tavily
+TAVILY_API_KEY=your_tavily_key</code></pre>
+<pre class="install-panel" data-active="false" data-panel="live"><code><span class="prompt">$</span> conda run -n truthforge python main.py \
+  --query "待核查的互联网传闻" \
+  --search-mode live
 
-# 也可分别执行
-<span class="prompt">$</span> conda run -n truthforge python scripts/verify_corpus.py
-<span class="prompt">$</span> conda run -n truthforge ruff check .
-<span class="prompt">$</span> conda run -n truthforge pytest -q
-<span class="prompt">$</span> conda run -n truthforge python scripts/run_eval.py</code></pre>
+# 或启动 Streamlit 工作台
+<span class="prompt">$</span> conda run -n truthforge streamlit run app.py</code></pre>
 </div>
+<p class="bounded-note"><span>[!]</span><span>Evidence Agent 始终先检索受控 RAG；现有证据不足时才调用 Tavily、提取网页正文、保存快照并登记证据。要确认真实联网链路，请使用未被本地快照覆盖的传闻，并在运行记录中检查 <code>web_search</code>、<code>text_extract</code>、来源快照与 Citation Guard 状态。</span></p>
 </div>
 </section>
 <section class="section" id="demo">
