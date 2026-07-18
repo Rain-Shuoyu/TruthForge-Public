@@ -2,8 +2,6 @@
 
 TruthForge 是一个面向互联网传闻的多智能体事实核查系统。它使用 LangGraph 编排主张拆解、RAG-first 证据检索、来源与时间线审查、红队复核、引用校验和可追溯报告生成。
 
-[项目主页](docs/index.html) · [课程要求](docs/restrictions.md)
-
 ## 前置条件
 
 - macOS、Linux 或其他可运行 Conda 与 Python 3.11 的环境；
