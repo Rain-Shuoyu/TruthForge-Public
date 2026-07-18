@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
 
@@ -88,6 +89,7 @@ def run_verification(
     profile: str = "full",
     evaluation_mode: bool = False,
     initial_state: dict[str, Any] | None = None,
+    event_callback: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     settings = load_settings()
     initialize_data(settings)
@@ -103,7 +105,13 @@ def run_verification(
             evaluation_mode=evaluation_mode,
         ),
     )
-    dependencies = create_dependencies(settings, run_id=run_id, thread_id=thread_id, fake_model=fake_model)
+    dependencies = create_dependencies(
+        settings,
+        run_id=run_id,
+        thread_id=thread_id,
+        fake_model=fake_model,
+        event_callback=event_callback,
+    )
     checkpointer = create_checkpointer(settings.runtime_dir / "checkpoints.sqlite3")
     graph = build_graph(dependencies, checkpointer=checkpointer)
     invocation_state = {

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -66,9 +67,16 @@ class GraphDependencies:
 
 
 def create_dependencies(
-    settings: Settings, *, run_id: str, thread_id: str, fake_model: bool
+    settings: Settings,
+    *,
+    run_id: str,
+    thread_id: str,
+    fake_model: bool,
+    event_callback: Callable[[dict[str, Any]], None] | None = None,
 ) -> GraphDependencies:
-    logger = RunLogger(settings.code_root / "outputs" / "logs", run_id, thread_id)
+    logger = RunLogger(
+        settings.code_root / "outputs" / "logs", run_id, thread_id, event_callback=event_callback
+    )
     context = AgentContext(
         model=create_model(settings, fake_model=fake_model),
         prompts=load_prompts(),

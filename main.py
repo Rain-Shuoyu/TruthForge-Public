@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections.abc import Callable
 from typing import Any
 
 from truthforge.application.runner import build_run_options, run_verification, serialize_result
@@ -23,6 +24,7 @@ def run(
     profile: str = "full",
     evaluation_mode: bool = False,
     initial_state: dict[str, Any] | None = None,
+    event_callback: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     return run_verification(
         query,
@@ -32,6 +34,7 @@ def run(
         profile=profile,
         evaluation_mode=evaluation_mode,
         initial_state=initial_state,
+        event_callback=event_callback,
     )
 
 

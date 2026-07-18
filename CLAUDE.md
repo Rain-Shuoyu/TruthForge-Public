@@ -20,9 +20,8 @@ conda run -n truthforge python scripts/init_data.py
 conda run -n truthforge python main.py --case battery_overnight --search-mode cache --fake-model
 conda run -n truthforge python main.py --query "待核查的主张" --search-mode cache --fake-model --json
 
-# Streamlit and Textual UIs
+# Streamlit UI
 conda run -n truthforge streamlit run app.py
-conda run --no-capture-output -n truthforge python tui.py
 
 # Lint and tests
 conda run -n truthforge ruff check .
@@ -41,7 +40,7 @@ Commands that initialize data, run the graph, evaluate, or test integration flow
 
 ## Architecture
 
-TruthForge is a LangGraph-orchestrated, multi-agent verifier for internet claims. `main.py` is the programmatic/CLI entrypoint: it loads settings, initializes the local data stores, constructs dependencies, invokes the graph with a SQLite checkpointer, and persists JSON and Markdown results. `app.py` is a Streamlit shell and `tui.py` is a Textual terminal frontend around `main.run()`.
+TruthForge is a LangGraph-orchestrated, multi-agent verifier for internet claims. `main.py` is the programmatic/CLI entrypoint: it loads settings, initializes the local data stores, constructs dependencies, invokes the graph with a SQLite checkpointer, and persists JSON and Markdown results. `app.py` is the Streamlit interface around `main.run()`.
 
 `truthforge/graph/builder.py` is the workflow assembly and the best starting point for behavior changes. The full graph flows through:
 
@@ -65,7 +64,7 @@ The evidence loop is deliberately RAG-first. It retrieves from manifest-backed s
 
 ## Curated corpus and evaluation
 
-`data/source_manifest.yaml` is the authoritative curated-source registry. It maps source metadata and fact IDs to hash-verified files in `data/source_snapshots/`, which `RagTool` indexes; do not treat `data/rag_docs/` as the indexed source of truth. Use `scripts/verify_corpus.py` after changing snapshots or the manifest.
+`data/source_manifest.yaml` is the authoritative curated-source registry. It maps source metadata and fact IDs to hash-verified files in `data/source_snapshots/`, which `RagTool` indexes. Use `scripts/verify_corpus.py` after changing snapshots or the manifest.
 
 `config/demo_cases.yaml` supplies reproducible demos and source allowlists. `data/search_cache/demo_searches.json` is deterministic cached web-search input. `data/eval_cases/frozen_cases.json` plus `scripts/run_eval.py` evaluates the four profiles (`full`, `no_reflection`, `no_memory`, `single_agent`) against frozen expectations and writes results to `outputs/eval/`.
 

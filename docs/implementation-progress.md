@@ -38,7 +38,8 @@
 ├── README.md                      # 安装、运行与验证说明
 ├── config/                        # 模型、Prompt、来源规则和 Demo 配置
 ├── data/
-│   ├── rag_docs/                  # 本地 RAG 资料
+│   ├── source_manifest.yaml       # 受控来源注册表
+│   ├── source_snapshots/          # 哈希校验的 RAG 来源快照
 │   ├── seed_memory/               # 长期记忆种子案例
 │   ├── search_cache/              # 离线可复现搜索缓存
 │   └── eval_cases/                # 冻结评测案例

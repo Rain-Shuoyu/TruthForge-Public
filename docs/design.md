@@ -74,13 +74,8 @@ TruthForge/
 │   └── demo_cases.yaml            # 预置 Demo 案例
 │
 ├── data/
-│   ├── rag_docs/                  # RAG 原始资料
-│   │   ├── food_safety.md
-│   │   ├── battery_safety.md
-│   │   ├── health_rumor_cases.md
-│   │   ├── source_credibility.md
-│   │   └── rumor_patterns.md
-│   │
+│   ├── source_manifest.yaml       # 受控来源注册表
+│   ├── source_snapshots/          # 哈希校验的 RAG 来源快照
 │   ├── seed_memory/               # 预置长期记忆
 │   │   ├── verified_cases.json
 │   │   ├── rumor_templates.json
@@ -682,7 +677,7 @@ TruthForgeState = {
 实现：
 
 ```text
-1. 加载 data/rag_docs/
+1. 校验 data/source_manifest.yaml 并读取已登记的 source snapshots
 2. 文档切分 chunk
 3. embedding
 4. 存入 Chroma / FAISS

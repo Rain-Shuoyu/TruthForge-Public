@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import inspect
 import json
+import queue
+import threading
 import uuid
 from collections.abc import Callable
 from pathlib import Path
@@ -13,7 +16,6 @@ import streamlit as st
 from main import run
 from truthforge.models import ReviewDecision
 from truthforge.paths import OUTPUTS_DIR, REPOSITORY_ROOT
-from truthforge.services.config import load_demo_cases
 from truthforge.services.review_packet import (
     build_review_packet,
     load_review_decisions,
@@ -29,7 +31,6 @@ Runner = Callable[..., ReviewResult]
 def render_app(
     *,
     runner: Runner = run,
-    cases_loader: Callable[[], dict[str, dict[str, Any]]] = load_demo_cases,
     code_root: Path = REPOSITORY_ROOT,
     log_dir: Path = OUTPUTS_DIR / "logs",
     reviews_dir: Path = OUTPUTS_DIR / "reviews",
@@ -39,25 +40,31 @@ def render_app(
     st.caption("多智能体互联网事件考证与人工复核工作台")
     _initialize_session_state()
 
-    cases = cases_loader()
-    case_key = st.selectbox("选择 Demo 案例", options=["自定义", *cases], key="run_case")
-    default_query = "" if case_key == "自定义" else str(cases[case_key]["query"])
-    query = st.text_area("输入待核查传闻", value=default_query, height=100, key="run_query")
+    query = st.text_area("输入待核查传闻", height=100, key="run_query")
     controls = st.columns(2)
-    search_mode = controls[0].selectbox("搜索模式", ["cache", "live", "auto", "off"], key="run_search")
-    fake_model = controls[1].checkbox("离线确定性模型", value=True, key="run_fake_model")
+    search_mode = controls[0].selectbox(
+        "搜索模式",
+        ["live", "auto", "cache", "off"],
+        key="run_search",
+        help="live 使用联网搜索；需要已配置搜索服务，运行时间和成本会更高。",
+    )
+    fake_model = controls[1].checkbox(
+        "离线确定性模型（仅测试/演示）",
+        value=False,
+        key="run_fake_model",
+        help="关闭后使用配置的大模型；开启后不调用大模型，适合离线可复现测试。",
+    )
 
     if st.button("开始核查", type="primary", disabled=not query.strip(), key="run_submit"):
-        with st.status("多智能体正在核查…", expanded=True) as status:
-            st.write("初始化知识库、短期状态与长期案例记忆")
-            result = runner(
-                query,
-                case_key=None if case_key == "自定义" else case_key,
-                search_mode=search_mode,
-                fake_model=fake_model,
-            )
+        result = _run_with_progress(
+            runner,
+            query,
+            case_key=None,
+            search_mode=search_mode,
+            fake_model=fake_model,
+        )
+        if result is not None:
             st.session_state["review_result"] = result
-            status.update(label="核查完成", state="complete", expanded=False)
 
     result = st.session_state.get("review_result")
     if not result:
@@ -71,10 +78,10 @@ def render_app(
     _render_summary(result)
 
     overview_tab, trace_tab, evidence_tab, events_tab, review_tab, export_tab = st.tabs(
-        ["结论总览", "核查链路", "证据检查器", "运行事件", "人工复核", "导出"]
+        ["核查结论", "核查链路", "证据检查器", "运行事件", "人工复核", "导出"]
     )
     with overview_tab:
-        _render_overview(packet)
+        _render_overview(result, packet)
     with trace_tab:
         _render_claim_traces(packet)
     with evidence_tab:
@@ -91,6 +98,134 @@ def _initialize_session_state() -> None:
     st.session_state.setdefault("review_result", None)
 
 
+def _runner_accepts_event_callback(runner: Runner) -> bool:
+    parameters = inspect.signature(runner).parameters.values()
+    return any(
+        parameter.name == "event_callback"
+        or parameter.kind is inspect.Parameter.VAR_KEYWORD
+        for parameter in parameters
+    )
+
+
+def _progress_update(event: dict[str, Any], progress: int) -> tuple[int, str] | None:
+    if event.get("status") == "error":
+        target = event.get("agent_id") or event.get("tool_name") or event.get("node") or "当前步骤"
+        return progress, f"{target} 执行遇到问题，正在使用安全回退"
+
+    event_type = event.get("event_type")
+    node = event.get("node")
+    agent_id = event.get("agent_id")
+    tool_name = event.get("tool_name")
+    route_reason = event.get("route_reason")
+
+    if event_type == "route" and route_reason:
+        revision_messages = {
+            "red_team": "红队正在决定是否需要补证或复核裁决",
+            "citation_guard": "正在校验最终引用与快照哈希",
+        }
+        return max(progress, 45), revision_messages.get(str(node), str(route_reason))
+
+    if event_type == "tool_call":
+        tool_messages = {
+            "case_memory_search": "检索已验证案例记忆",
+            "rag_search": "检索本地可验证语料",
+            "web_search": "联网搜索补充来源",
+            "text_extract": "提取网页正文并保存可追溯快照",
+        }
+        if tool_name in tool_messages:
+            return max(progress, 20), tool_messages[tool_name]
+
+    if event_type == "tool_result" and tool_name == "case_memory_upsert":
+        return max(progress, 95), "写入已验证案例记忆"
+
+    if event_type != "agent_start":
+        return None
+
+    agent_messages = {
+        "claim": (10, "拆解待核查主张"),
+        "evidence": (20, "规划并执行证据检索"),
+        "credibility": (55, "评估来源可信度"),
+        "timeline": (63, "核对证据时间线"),
+        "contradiction": (70, "检查证据冲突与矛盾"),
+        "verdict": (76, "生成或复核裁决"),
+        "red_team": (82, "红队挑战当前结论"),
+        "explanation": (88, "生成带证据边界的可读说明"),
+    }
+    if agent_id in agent_messages:
+        milestone, message = agent_messages[agent_id]
+        return max(progress, milestone), message
+    return None
+
+
+def _run_with_progress(
+    runner: Runner,
+    query: str,
+    *,
+    case_key: str | None,
+    search_mode: str,
+    fake_model: bool,
+) -> ReviewResult | None:
+    updates: queue.Queue[tuple[str, object]] = queue.Queue()
+
+    def emit_event(event: dict[str, Any]) -> None:
+        updates.put(("event", event))
+
+    def execute() -> None:
+        kwargs: dict[str, object] = {
+            "case_key": case_key,
+            "search_mode": search_mode,
+            "fake_model": fake_model,
+        }
+        if _runner_accepts_event_callback(runner):
+            kwargs["event_callback"] = emit_event
+        try:
+            updates.put(("result", runner(query, **kwargs)))
+        except Exception as error:
+            updates.put(("error", error))
+
+    worker = threading.Thread(target=execute, daemon=True)
+    worker.start()
+    progress_value = 5
+    messages = ["正在初始化多智能体核查"]
+    progress_bar = st.progress(progress_value, text=messages[-1])
+    result: ReviewResult | None = None
+
+    with st.status(messages[-1], expanded=True) as status:
+        activity = st.empty()
+        while worker.is_alive() or not updates.empty():
+            try:
+                kind, payload = updates.get(timeout=0.1)
+            except queue.Empty:
+                continue
+            if kind == "event" and isinstance(payload, dict):
+                update = _progress_update(payload, progress_value)
+                if update is None:
+                    continue
+                progress_value, message = update
+                if message != messages[-1]:
+                    messages = [*messages[-5:], message]
+                progress_bar.progress(progress_value, text=message)
+                status.update(label=message, state="running", expanded=True)
+                activity.markdown("\n".join(f"- {item}" for item in messages))
+            elif kind == "result" and isinstance(payload, dict):
+                result = payload
+            elif kind == "error" and isinstance(payload, Exception):
+                progress_bar.empty()
+                status.update(label="核查未完成", state="error", expanded=True)
+                st.error(f"核查运行失败：{type(payload).__name__}")
+                return None
+
+        if result is None:
+            progress_bar.empty()
+            status.update(label="核查未完成", state="error", expanded=True)
+            st.error("核查线程未返回结果。")
+            return None
+        progress_bar.progress(100, text="核查完成")
+        activity.markdown("\n".join(f"- {item}" for item in [*messages[-4:], "核查完成"]))
+        status.update(label="核查完成", state="complete", expanded=False)
+    return result
+
+
 def _render_summary(result: ReviewResult) -> None:
     verdict = result.get("final_verdict", {})
     valid_evidence = [
@@ -103,10 +238,10 @@ def _render_summary(result: ReviewResult) -> None:
     columns[2].metric(
         "引用安全",
         "通过" if result.get("citation_guard_passed") else "未通过",
-        help="通过仅表示最终引用合法且快照可验证，不表示已检索到相关证据。",
+        help="通过表示最终引用、证据和快照哈希均可验证，不等同于结论绝对正确。",
     )
     columns[3].metric("有效证据", len(valid_evidence))
-    columns[4].metric("独立来源组", len(groups))
+    columns[4].metric("独立来源", len(groups), help="按来源独立性分组，避免把同源转述重复计数。")
     columns[5].metric("时间冲突", len(result.get("timeline_conflicts", [])))
     st.caption(
         f"运行 ID：{result.get('run_id', '—')} · 修订次数：{result.get('revision_count', 0)} · "
@@ -114,25 +249,42 @@ def _render_summary(result: ReviewResult) -> None:
     )
 
 
-def _render_overview(packet: dict[str, Any]) -> None:
+def _render_overview(result: ReviewResult, packet: dict[str, Any]) -> None:
     verdict = packet["verdict"]
     claims = {item.get("id"): item for item in packet["claims"]}
-    rows = []
+    unresolved_red_team = [
+        item for item in packet["red_team_issues"] if item.get("resolution") != "addressed"
+    ]
+    missing_evidence = [
+        missing
+        for item in verdict.get("claim_results", [])
+        for missing in item.get("missing_evidence", [])
+        if missing
+    ]
+    st.subheader(f"{verdict.get('label', '—')} · 置信度 {_score(verdict.get('confidence'))}")
+    st.caption("结论由最终可引用证据、时间线和红队复核共同约束。")
+    summary_columns = st.columns(4)
+    summary_columns[0].metric("最终引用", sum(len(item.get("evidence_ids", [])) for item in verdict.get("claim_results", [])))
+    summary_columns[1].metric("待补证据", len(set(missing_evidence)))
+    summary_columns[2].metric("未解决红队问题", len(unresolved_red_team))
+    summary_columns[3].metric("时间冲突", len(packet["timeline_conflicts"]))
+
+    st.subheader("主张裁决")
     for item in verdict.get("claim_results", []):
         claim = claims.get(item.get("claim_id"), {})
-        rows.append(
-            {
-                "主张": claim.get("text", item.get("claim_id", "—")),
-                "结论": item.get("label", "—"),
-                "置信度": _score(item.get("confidence")),
-                "引用证据": ", ".join(item.get("evidence_ids", [])) or "—",
-                "待补证据": "；".join(item.get("missing_evidence", [])) or "—",
-                "理由": item.get("rationale", "—"),
-            }
-        )
-    st.subheader("主张裁决")
-    _render_table(rows)
-    st.subheader("引用边界")
+        with st.container(border=True):
+            st.markdown(f"**{claim.get('text', item.get('claim_id', '—'))}**")
+            st.caption(
+                f"{item.get('label', '—')} · 置信度 {_score(item.get('confidence'))} · "
+                f"引用：{', '.join(item.get('evidence_ids', [])) or '—'}"
+            )
+            st.write(item.get("rationale", "—"))
+            if item.get("missing_evidence"):
+                st.caption(f"仍待补充：{'；'.join(item['missing_evidence'])}")
+
+    with st.expander("查看完整考证报告", expanded=True):
+        st.markdown(str(result.get("full_report") or "尚未生成完整报告。"))
+
     citation = packet["citation"]
     if citation["errors"]:
         st.error("CitationGuard 报告了以下问题。")
@@ -140,60 +292,62 @@ def _render_overview(packet: dict[str, Any]) -> None:
     else:
         st.success("最终引用通过 CitationGuard 安全校验。")
         st.caption(citation["meaning"])
-    retrieval = packet["retrieval"]
-    retrieval_rows = [
-        {
-            "主张": claim_id,
-            "最后操作": outcome.get("last_attempt", {}).get("action", "—"),
-            "结果": outcome.get("last_attempt", {}).get("status", "—"),
-            "原因": outcome.get("last_attempt", {}).get("error_code") or "—",
-            "强制补证": outcome.get("last_attempt", {}).get("forced", False),
-        }
-        for claim_id, outcome in retrieval["outcomes"].items()
-        if isinstance(outcome, dict)
-    ]
-    if retrieval_rows:
-        st.subheader("检索质量")
-        _render_table(retrieval_rows)
-    candidates = retrieval["candidates"]
-    if candidates:
-        st.subheader("检索候选审计")
-        _render_table(
-            [
-                {
-                    "主张": item.get("claim_id", "—"),
-                    "阶段": item.get("stage", "—"),
-                    "来源": item.get("title") or item.get("source_id", "—"),
-                    "定位": item.get("locator", "—"),
-                    "预筛选原因": item.get("retrieval_reason") or "—",
-                }
-                for item in candidates
-            ]
-        )
-        st.caption("候选记录只用于复核检索覆盖与准入决定，不能作为最终证据或引用。")
-    admissions = retrieval["semantic_admissions"]
-    if admissions:
-        st.subheader("语义证据准入")
-        _render_table(
-            [
-                {
-                    "主张": item.get("claim_id", "—"),
-                    "来源": item.get("source_id", "—"),
-                    "阶段": item.get("stage", "—"),
-                    "决定": item.get("decision", "—"),
-                    "覆盖": "；".join(item.get("covered_claim_elements", [])) or "—",
-                    "缺失": "；".join(item.get("missing_claim_elements", [])) or "—",
-                    "原因": item.get("reason", "—"),
-                }
-                for item in admissions
-            ]
-        )
-        st.caption(retrieval["meaning"])
-    if retrieval["forced_outcomes"]:
-        st.caption(f"红队强制补证结果：{retrieval['forced_outcomes']}")
-    if packet["warnings"] or packet["tool_errors"]:
-        st.subheader("运行警告")
-        _render_table([{"警告": item} for item in [*packet["warnings"], *packet["tool_errors"]]])
+
+    with st.expander("审计细节", expanded=False):
+        retrieval = packet["retrieval"]
+        retrieval_rows = [
+            {
+                "主张": claim_id,
+                "最后操作": outcome.get("last_attempt", {}).get("action", "—"),
+                "结果": outcome.get("last_attempt", {}).get("status", "—"),
+                "原因": outcome.get("last_attempt", {}).get("error_code") or "—",
+                "强制补证": outcome.get("last_attempt", {}).get("forced", False),
+            }
+            for claim_id, outcome in retrieval["outcomes"].items()
+            if isinstance(outcome, dict)
+        ]
+        if retrieval_rows:
+            st.markdown("**检索质量**")
+            _render_table(retrieval_rows)
+        candidates = retrieval["candidates"]
+        if candidates:
+            st.markdown("**检索候选审计**")
+            _render_table(
+                [
+                    {
+                        "主张": item.get("claim_id", "—"),
+                        "阶段": item.get("stage", "—"),
+                        "来源": item.get("title") or item.get("source_id", "—"),
+                        "定位": item.get("locator", "—"),
+                        "预筛选原因": item.get("retrieval_reason") or "—",
+                    }
+                    for item in candidates
+                ]
+            )
+            st.caption("候选记录只用于复核检索覆盖与准入决定，不能作为最终证据或引用。")
+        admissions = retrieval["semantic_admissions"]
+        if admissions:
+            st.markdown("**语义证据准入**")
+            _render_table(
+                [
+                    {
+                        "主张": item.get("claim_id", "—"),
+                        "来源": item.get("source_id", "—"),
+                        "阶段": item.get("stage", "—"),
+                        "决定": item.get("decision", "—"),
+                        "覆盖": "；".join(item.get("covered_claim_elements", [])) or "—",
+                        "缺失": "；".join(item.get("missing_claim_elements", [])) or "—",
+                        "原因": item.get("reason", "—"),
+                    }
+                    for item in admissions
+                ]
+            )
+            st.caption(retrieval["meaning"])
+        if retrieval["forced_outcomes"]:
+            st.caption(f"红队强制补证结果：{retrieval['forced_outcomes']}")
+        if packet["warnings"] or packet["tool_errors"]:
+            st.markdown("**运行警告**")
+            _render_table([{"警告": item} for item in [*packet["warnings"], *packet["tool_errors"]]])
 
 
 def _render_claim_traces(packet: dict[str, Any]) -> None:

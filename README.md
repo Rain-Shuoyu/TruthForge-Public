@@ -22,14 +22,13 @@ conda run -n truthforge python scripts/init_data.py
 conda run -n truthforge python main.py --case battery_overnight --search-mode cache --fake-model
 ```
 
-启动界面：
+启动 Streamlit 界面：
 
 ```bash
 conda run -n truthforge streamlit run app.py
-conda run --no-capture-output -n truthforge python tui.py
 ```
 
-TUI 默认使用离线确定性模型和缓存搜索；使用实时模型或 `live`/`auto` 搜索时，需要与 CLI 相同的 `.env` 配置。`cache` 只读取受控缓存，`live` 只调用 provider，`auto` 优先运行时缓存并在缺失时联网写回快照。
+Streamlit 默认选择联网搜索和已配置的大模型；开始核查前不会发起外部请求。需要离线可复现运行时，选择缓存搜索并开启“离线确定性模型（仅测试/演示）”。CLI 中的 `cache`、`live` 与 `auto` 模式保持可用：`cache` 只读取受控缓存，`live` 只调用 provider，`auto` 优先运行时缓存并在缺失时联网写回快照。
 
 ## 离线验证与消融
 

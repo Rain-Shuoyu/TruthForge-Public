@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 from threading import Lock
 from typing import Any
@@ -15,11 +16,18 @@ _SECRET_KEY = re.compile(r"(api[_-]?key|authorization|token|secret)", re.IGNOREC
 
 
 class RunLogger:
-    def __init__(self, log_dir: Path, run_id: str, thread_id: str) -> None:
+    def __init__(
+        self,
+        log_dir: Path,
+        run_id: str,
+        thread_id: str,
+        event_callback: Callable[[dict[str, Any]], None] | None = None,
+    ) -> None:
         self.run_id = run_id
         self.thread_id = thread_id
         self.path = log_dir / f"{run_id}.jsonl"
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._event_callback = event_callback
         self._lock = Lock()
 
     @staticmethod
@@ -66,7 +74,13 @@ class RunLogger:
             status=status,
             message=message,
         )
-        line = json.dumps(self._redact(event.model_dump(mode="json")), ensure_ascii=False)
+        payload = self._redact(event.model_dump(mode="json"))
+        line = json.dumps(payload, ensure_ascii=False)
         with self._lock, self.path.open("a", encoding="utf-8") as file:
             file.write(f"{line}\n")
+        if self._event_callback is not None:
+            try:
+                self._event_callback(payload)
+            except Exception:
+                pass
         return event
