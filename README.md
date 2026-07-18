@@ -1,62 +1,98 @@
 # TruthForge
 
-TruthForge 是一个面向互联网传闻的多智能体事实核查系统。它以 LangGraph 编排 Claim、Evidence、Credibility、Timeline、Contradiction、Verdict、Red Team 与 Explanation 八个 Agent，并通过有界 ReAct 检索、Reflection 审核、Evidence Registry 与 Citation Guard 形成可追溯报告。
+TruthForge 是一个面向互联网传闻的多智能体事实核查系统。它使用 LangGraph 编排主张拆解、RAG-first 证据检索、来源与时间线审查、红队复核、引用校验和可追溯报告生成。
 
-[项目主页](docs/index.html) · [设计说明](docs/design.md) · [实施进度](docs/implementation-progress.md)
+[项目主页](docs/index.html) · [课程要求](docs/restrictions.md)
 
-## 安装
+## 前置条件
 
-所有应用、测试和脚本都从仓库根目录运行，并使用 Conda：
+- macOS、Linux 或其他可运行 Conda 与 Python 3.11 的环境；
+- Conda（项目不使用 `venv`）；
+- 用于真实模型调用的 OpenAI-compatible API Key 与 Base URL；
+- 用于实时联网搜索的 Tavily API Key。
+
+完整联网复现需要**模型 Key 和 Tavily Key 两者**。模型 Key 只负责 Agent 调用，不能替代实时搜索服务。
+
+## 从零开始配置
+
+在仓库根目录执行：
 
 ```bash
 conda env create -f environment.yml
 conda activate truthforge
+cp .env.example .env
 ```
 
-复制 `.env.example` 为 `.env` 并按需设置模型供应商配置。没有 API key 时可使用离线的 `--fake-model` 与 `--search-mode cache` 完整运行测试与 Demo。
+编辑 `.env`，填入私下交付的受限 Key 和对应服务地址：
 
-## 初始化与运行
+```dotenv
+# OpenAI-compatible LLM
+OPENAI_API_KEY=your_llm_key
+OPENAI_BASE_URL=https://your-llm-endpoint/v1
+TRUTHFORGE_MODEL_PROVIDER=openai_compatible
+TRUTHFORGE_MODEL_NAME=your_model_name
+
+# Live web search
+TRUTHFORGE_SEARCH_MODE=live
+TRUTHFORGE_SEARCH_PROVIDER=tavily
+TAVILY_API_KEY=your_tavily_key
+```
+
+`.env` 已被 Git 忽略。不要提交、压缩或分享该文件；提交前使用 `scripts/verify_submission.py` 检查压缩包。
+
+初始化 hash-verified 本地来源快照的 RAG 索引和已验证案例记忆：
 
 ```bash
 conda run -n truthforge python scripts/init_data.py
-conda run -n truthforge python main.py --case battery_overnight --search-mode cache --fake-model
 ```
 
-启动 Streamlit 界面：
+初始化会在 `data/runtime/` 创建可再生索引与运行数据，不修改受控来源快照。
+
+## 完整联网复现
+
+以下命令启用真实模型和实时搜索，不传 `--fake-model`，并强制使用 `live` 而非缓存：
+
+```bash
+conda run -n truthforge python main.py \
+  --query "待核查的互联网传闻" \
+  --search-mode live
+```
+
+该命令运行完整多 Agent 图：主张拆解、案例记忆、RAG-first 检索、必要时的 Tavily 联网搜索与正文提取、来源可信度与时间线审查、裁决、红队复核、引用校验和报告生成。
+
+`--search-mode live` 会在 Evidence Agent 选择联网搜索后直接调用 Tavily，不读取搜索缓存。系统仍是 **RAG-first**：如果 manifest-backed 本地快照已足够支撑某个主张，Evidence Agent 可以正确地不调用 Web 工具。这不是降级或 fallback。若需要演示真实联网链路，使用时间敏感、且不被本地快照覆盖的传闻；在 JSONL 运行日志中确认出现 `web_search` 和 `text_extract`，并检查结果中的快照、来源和引用状态。
+
+真实网页内容只有在正文提取、保存本地快照、登记到 EvidenceRegistry 且通过 CitationGuard 后，才能支撑最终结论。搜索摘要不能单独支撑确定性结论。
+
+## Streamlit 工作台
 
 ```bash
 conda run -n truthforge streamlit run app.py
 ```
 
-Streamlit 默认选择联网搜索和已配置的大模型；开始核查前不会发起外部请求。需要离线可复现运行时，选择缓存搜索并开启“离线确定性模型（仅测试/演示）”。CLI 中的 `cache`、`live` 与 `auto` 模式保持可用：`cache` 只读取受控缓存，`live` 只调用 provider，`auto` 优先运行时缓存并在缺失时联网写回快照。
+页面只接受直接输入。初始设置选择 `live` 搜索和已配置的真实模型；点击“开始核查”之前不会发送外部请求。运行期间会显示 Agent、工具和路由进度，完成后可查看结论、证据、运行事件、人工复核项和导出内容。
 
-## 离线验证与消融
+## 离线可复现路径
+
+下列命令不需要 API Key，适用于测试、演示和确定性回归；它不是完整联网复现：
+
+```bash
+conda run -n truthforge python main.py \
+  --case battery_overnight \
+  --search-mode cache \
+  --fake-model
+```
+
+## 验证与提交检查
 
 ```bash
 conda run -n truthforge python scripts/verify_corpus.py
 conda run -n truthforge ruff check .
 conda run -n truthforge pytest -q
-conda run -n truthforge python scripts/run_eval.py
-```
-
-`run_eval.py` 在固定 fake-model/cache 条件下运行 6 条冻结案例和 4 个 profile：`full`、`no_reflection`、`no_memory` 与 `single_agent`。结果写入 `outputs/eval/`：每个 profile 的 JSON、`summary.csv` 和带 prompt/config/manifest 哈希、Python 版本与 Git revision 的 `metadata.json`。
-
-该评测用于确定性回归与架构对比，不构成真实模型、联网搜索或真实世界泛化能力的结论。`single_agent` 接收固定的 RAG 与缓存 Web 预检索输入；其他 profile 保持 RAG-first 的有界动态检索。对 `缺乏证据` 案例，事实覆盖率记为不适用而不是满分。
-
-## 运行产物与证据边界
-
-- `data/source_manifest.yaml` 是受控语料的权威注册表；`data/source_snapshots/` 的哈希由 `verify_corpus.py` 校验。
-- `data/runtime/` 保存可再生的向量索引、checkpoint、case memory、运行时搜索缓存和 live snapshots。
-- `outputs/logs/`、`outputs/reports/` 与 `outputs/eval/` 保存运行日志、用户报告和消融产物。
-- Citation Guard 只允许已注册、有效且具有哈希匹配本地快照的 evidence 支持报告结论；snippet-only 结果不能独立支撑确定性判断。
-
-## 发布前验证
-
-```bash
 conda run -n truthforge python scripts/verify_release.py
 conda run -n truthforge python scripts/verify_submission.py /path/to/submission.zip
 ```
 
-`verify_release.py` 运行语料校验、Ruff、pytest、离线主 Demo 与 6×4 评测，并将摘要写入 `outputs/release_validation.json`。`verify_submission.py` 校验最终 ZIP 仅含 `code/` 与 `实验报告.pdf`、拒绝 `.env`/私钥/缓存与运行产物/本机绝对路径，并重新校验压缩包内受控 source snapshots 的 manifest 哈希。
+`verify_release.py` 依次执行语料哈希校验、Ruff、完整测试、离线主 Demo 与 6 条冻结案例 × 4 个 profile 的评测。它使用 fake-model/cache，不会消耗真实模型或联网搜索配额。
 
-仓库根目录是开发与运行根目录；提交压缩包则刻意保留课程要求的 `code/` 包装层。打包时将根目录应用文件复制到临时目录的 `code/`，排除 `.env`、`data/runtime/`、`outputs/`、缓存和 `artifacts/`，再与 `实验报告.pdf` 一起压缩并运行提交校验。
+运行产生的 Chroma/SQLite 数据、联网搜索缓存和 live snapshots 位于 `data/runtime/`；报告、JSONL 审计日志和评测结果位于 `outputs/`。两者均不纳入版本控制或提交压缩包。

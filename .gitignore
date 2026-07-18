@@ -18,4 +18,15 @@ data/runtime/
 outputs/
 artifacts/
 docs/legacy/
+# Intermediate authoring artifacts
+docs/design.md
+docs/implementation-progress.md
+docs/plans/
+docs/progress/
+docs/reports/
+docs/**/progress-*.md
+docs/**/*-progress.md
+docs/**/report-*.md
+*进度报告.md
+*功能完成报告.md
 .claude/
